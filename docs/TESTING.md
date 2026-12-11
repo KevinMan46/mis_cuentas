@@ -11,7 +11,7 @@ Las pruebas opcionales requieren su extra. La prueba OTLP se omite cuando no est
 
 ## Suite completa
 
-Instala con `uv sync --locked --all-extras --all-groups`. Inicia PostgreSQL y Redis con `docker compose --profile redis up -d --wait db redis`. Usa una base dedicada a pruebas. Aplica migraciones antes de ejecutar integración.
+Instala con `uv sync --locked --all-extras --all-groups`. Inicia PostgreSQL y Redis con `docker compose --profile redis up -d --wait db redis`. Para Mis Cuentas, prepara una base MariaDB 11.8 dedicada a pruebas y aplica la revisión con `DATABASE_URL` apuntando temporalmente a esa base. Usa las mismas credenciales en `TEST_LEDGER_DATABASE_URL` durante la suite. [Migración de Mis Cuentas](MIS_CUENTAS.md)
 
 **PowerShell**
 

@@ -26,3 +26,11 @@ Objetivo inicial L2 para el backend. IDs y niveles comparados con la [fuente de 
 | V14.2.2 | 2 | Caché de datos sensibles | Parcial | `no-store` HTTP y SSE. [Prueba](../../tests/security/test_policy.py) | Configurar CDN y proxy. Plataforma. |
 | V16.2.2 | 2 | Timestamps UTC o con zona | Parcial | [Formato UTC](../../app/core/middleware.py) | Sincronizar todos los clocks y destinos. Plataforma. |
 | V16.2.5 | 2 | Logs según sensibilidad | Parcial | Eventos con código sin token, URLs de conexión fuera de repr. [Pruebas](../../tests/security/test_policy.py) | Inventario, acceso y retención reales. Operaciones. |
+
+## Evidencia de Mis Cuentas
+
+| ID | Alcance | Control y evidencia |
+| --- | --- | --- |
+| V8.2.1, V8.2.2, V8.3.1 | Administrador único | El servicio exige `ledger:manage` y usa los IDs de cliente o cuenta para acotar los listados. Se rechazan tokens ausentes, inválidos, expirados o revocados. [Pruebas](../../tests/integration/test_ledger.py) |
+| V8.1.2, V8.2.3 | Campos de cliente, cuenta y movimiento | Los DTOs permiten editar campos concretos y bloquean la reasignación de recursos. [Pruebas](../../tests/integration/test_ledger.py) |
+| V13.1.1, V14.2.2, V16.2.5 | MariaDB y login local | URLs configuradas por el operador, respuestas `no-store` y fallos de conexión sin credenciales. Las credenciales de login se verifican con Argon2id. TLS de infraestructura queda a cargo del operador. [Operación](../MIS_CUENTAS.md) · [Pruebas](../../tests/integration/test_ledger.py) |

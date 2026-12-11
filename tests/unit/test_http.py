@@ -24,7 +24,7 @@ def test_production_settings_are_validated() -> None:
             grpc_enabled=True,
         )
     with pytest.raises(ValidationError, match="CORS"):
-        Settings(_env_file=None, cors_allowed_origins=["*"])
+        Settings(_env_file=None, app_env="testing", cors_allowed_origins=["*"])
 
 
 def test_health_docs_and_optional_routes(settings: Settings) -> None:

@@ -1,8 +1,12 @@
-# Python Backend Template
+# Mis Cuentas
+
+Backend REST para registrar el dinero que te encargan familiares y amigos. Un saldo negativo indica cuánto les debes y uno positivo indica cuánto te deben. La aplicación usa MariaDB 11.8 y un usuario administrador gestionado directamente por el backend. [Instalación y endpoints de Mis Cuentas](docs/MIS_CUENTAS.md)
+
+## Base del proyecto
 
 Base para APIs y servicios Python. Empieza con REST, PostgreSQL y seguridad OIDC. El código se organiza por funcionalidad en un monolito modular evolutivo. El módulo de tareas sirve de ejemplo de autorización, persistencia y pruebas. Usa otros transportes cuando el producto los necesite.
 
-## Inicio rápido
+## Inicio rápido del ejemplo PostgreSQL
 
 Necesitas Docker con Compose y conocimientos básicos de HTTP y SQL. Para trabajar fuera del contenedor instala [uv](https://docs.astral.sh/uv/getting-started/installation/). Desde la raíz, el mismo comando funciona en PowerShell, Linux y macOS.
 
@@ -30,7 +34,7 @@ curl -fsS http://localhost:8000/api/v1/tasks -H "Authorization: Bearer $TOKEN" -
 
 ```text
 uv sync --locked
-uv run --no-sync python -m pytest -m "not integration"
+uv run --no-sync python -m pytest -m "not integration and not ledger_integration"
 ```
 
 Para ejecutar la API desde el entorno local, inicia la base, copia `.env.example` a `.env` para declarar `APP_ENV=local` y ejecuta `uv run --no-sync alembic upgrade head` y `uv run --no-sync python -m app`. Levanta PostgreSQL con `docker compose up -d db` y evita ocupar el mismo puerto con el backend en Docker. [Desarrollo cotidiano](docs/DEVELOPMENT.md) · [Suite completa](docs/TESTING.md)

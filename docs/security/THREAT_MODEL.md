@@ -34,3 +34,15 @@ flowchart LR
 | Manipulación de cadena | Dependencia, imagen, acción, plugin MCP o instrucción de tercero comprometida | Locks, digests, checksums, inventario y controles humanos. El repositorio remoto y el sandbox deben imponer los permisos efectivos. |
 
 Las conexiones salientes previstas son PostgreSQL, discovery/JWKS, Redis y OTLP según perfil. El backend no consume URLs proporcionadas por clientes. Refuerza egress para impedir redirecciones por DNS hacia redes sensibles, metadata cloud y destinos fuera del inventario. Si el producto necesita importar URLs de usuarios, diseña un fetcher aislado y una política separada. Actualiza este modelo si cambian protocolos, identidades, almacenes, tenants o terceros.
+
+## Perfil Mis Cuentas
+
+| STRIDE | Exposición | Control y alcance |
+| --- | --- | --- |
+| Suplantación y elevación | Robo de contraseña, token inventado o sesión revocada | Cuenta singleton provisionada por CLI, Argon2id, token aleatorio de 256 bits con hash persistido y vigencia de una hora. El permiso `ledger:manage` se concede únicamente tras validar la sesión en MariaDB. El administrador administra todos los objetos. |
+| Manipulación | Reasignación de cuentas o movimientos, montos fuera de rango o pérdida por cascada | DTOs cerrados, decimales de dos lugares, relaciones fijas y transacciones con bloqueo de la fila padre para altas y borrados. Las cuentas con movimientos y clientes con cuentas se protegen con un rechazo explícito. |
+| Repudio | Cambios o borrados de movimientos por un administrador | El middleware conserva IDs de solicitud. El borrado de un movimiento es definitivo. Los timestamps mantienen el momento de creación y de la última edición mientras la fila existe. |
+| Divulgación | Exposición de nombres, teléfonos, montos o credenciales | Rutas privadas, respuestas `no-store`, errores de dependencia sin datos internos, operador SQL limitado a tres tablas y CA para verificar TLS fuera de local y pruebas. |
+| Denegación | Fuerza bruta contra el login, listados grandes, bloqueo o caída de MariaDB | Login público explícito con límite de diez solicitudes por IP, minuto y proceso. Hasta dos verificaciones de contraseña concurrentes por proceso, límite de 100 filas por página y límites SQL. Un proxy puede aplicar cuotas distribuidas. |
+
+La conexión saliente de negocio de este perfil es MariaDB. Las tablas auxiliares de Laravel quedan fuera de la identidad y de la persistencia de la API. [Guía de Mis Cuentas](../MIS_CUENTAS.md)

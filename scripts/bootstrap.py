@@ -13,6 +13,7 @@ ROOT_FILES = {
     ".dockerignore",
     ".editorconfig",
     ".env.example",
+    ".env.mis-cuentas.example",
     ".gitattributes",
     ".gitignore",
     ".gitleaks.toml",
@@ -76,10 +77,14 @@ def without_example(root: Path, settings: argparse.Namespace) -> None:
     replace(root / "app/main.py", r"^from app.task_adapters import .+\n", "")
     replace(
         root / "app/main.py",
-        r"^            app.state.tasks = await stack.enter_async_context\(\n.*\n            \)\n",
+        r"^            if not settings.uses_mariadb:\n(?:                [^\n]*\n)+",
         "",
     )
-    replace(root / "app/main.py", r"^    register_tasks\(app, settings\)\n", "")
+    replace(
+        root / "app/main.py",
+        r"^    else:\n        register_tasks\(app, settings\)\n",
+        "",
+    )
     replace(
         root / "migrations/env.py",
         r"^from app.modules.tasks.models import Task\n\nassert Task.metadata is Base.metadata.+\n",
@@ -116,7 +121,7 @@ def without_example(root: Path, settings: argparse.Namespace) -> None:
     replace(
         workflow,
         "uv sync --locked --all-extras --all-groups",
-        "uv sync --locked --extra observability",
+        "uv sync --locked --extra observability --extra mariadb",
     )
     replace(workflow, "docker build --build-arg INSTALL_OPTIONAL=true", "docker build")
     replace(

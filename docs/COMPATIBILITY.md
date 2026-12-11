@@ -8,6 +8,7 @@ Consulta el inventario de la revisión para reproducir los valores exactos, rest
 | FastAPI y Starlette | FastAPI 0.165.0, Starlette 1.10.0. Perfil REST y adaptadores opcionales. | FastAPI 0.165.2 en copia aislada. Starlette queda en 1.10.0. Se verifican OpenAPI, REST autenticado y middleware. |
 | Pydantic y Settings | Pydantic 2.14.4 y Settings 2.16.3. | Mismos pines. Pruebas de validación, variables y serialización. |
 | SQLAlchemy, Alembic, Psycopg y PostgreSQL | 2.1.9, 1.20.1, 3.3.9 y 18.7 Alpine. | Mismos pines en el piloto. PostgreSQL 19 requiere ensayo de actualización mayor y datos. |
+| MariaDB y asyncmy | MariaDB 11.8.2 y asyncmy 0.2.18 verificados en Windows x86-64 con CPython 3.15.2. | La suite de Mis Cuentas cubre REST, saldos y concurrencia. La adopción se verificó sobre una copia de esquema Laravel simulada. [Operación](MIS_CUENTAS.md) |
 | Redis y cliente Python | Redis 8.12.0 Alpine y redis-py 8.2.0. | Mismos pines. Pub/Sub y SSE en la suite de integración. |
 | Keycloak | 26.8.2 en el entorno local de identidad. | Mismo pin. Los proveedores externos se validan en el entorno del producto. |
 | Strawberry y graphql-core | 0.341.3 y 3.3.2. | Mismos pines. Consultas, mutaciones y permisos en integración. |

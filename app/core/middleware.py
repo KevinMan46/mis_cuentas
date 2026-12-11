@@ -78,14 +78,17 @@ class HttpGuard:
         rate: int,
         hsts: bool,
         observe: Callable[[str, int, float], None] | None = None,
+        login_route: tuple[str, str] | None = None,
     ) -> None:
         self.app = app
         self.max_body = max_body
         self.rate = rate
         self.hsts = hsts
         self.observe = observe
+        self.login_route = login_route
         self.minute = -1
         self.counts: dict[str, int] = {}
+        self.login_counts: dict[str, int] = {}
 
     def limited(self, scope: Scope) -> bool:
         if scope["path"] in {"/health/live", "/health/ready"}:
@@ -93,6 +96,7 @@ class HttpGuard:
         minute = int(time.monotonic() // 60)
         if minute != self.minute:
             self.counts.clear()
+            self.login_counts.clear()
             self.minute = minute
         ip = scope.get("client")
         try:
@@ -105,6 +109,11 @@ class HttpGuard:
         if count >= self.rate:
             return True
         self.counts[client] = count + 1
+        if (scope["method"], scope["path"]) == self.login_route:
+            attempts = self.login_counts.get(client, 0)
+            if attempts >= 10:
+                return True
+            self.login_counts[client] = attempts + 1
         return False
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:

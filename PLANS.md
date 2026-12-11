@@ -1,5 +1,17 @@
 # Planes de implementación
 
+## Registro de encargos
+
+Reutilizar el monolito modular, REST y el verificador OIDC del template. El perfil Mis Cuentas se activa con la conexión a MariaDB 11.8 y usa su propio historial de Alembic. Separar los perfiles conserva las migraciones y contratos PostgreSQL del ejemplo y evita acoplar el nuevo módulo a tareas. El costo adicional para el producto es el driver asyncmy y una instancia MariaDB. El rol administrativo vive en Keycloak, que la plantilla ya incluye.
+
+1. Adoptar un esquema compatible de Laravel o crear las tres tablas en una base nueva. Verificar en bases aisladas que IDs, importes, relaciones y tablas auxiliares se conservan. El respaldo es el medio para revertir una adopción.
+2. Registrar la API privada y comprobar login, autorización de servicio, límites y alcance de las consultas por recurso.
+3. Probar en MariaDB alta, edición, borrado, saldo exacto y fallos de dependencia. Mantener la cobertura y las verificaciones del perfil original.
+
+## Login local de Mis Cuentas
+
+Sustituir Keycloak para el perfil MariaDB por una cuenta local provisionada mediante CLI y sesiones revocables en MariaDB. Agregar las tablas de autenticación en una revisión independiente. Validar login, expiración, revocación, respuestas ante fallos y privilegios de la cuenta SQL. Conservar la validación OIDC en el perfil PostgreSQL del template. [ADR 0003](docs/adr/0003-ledger-local-auth.md)
+
 Para cambios transversales, registra objetivo, contexto, restricciones, decisiones, pasos, riesgos, validación, progreso y resultado. Añade un ADR si el cambio afecta contratos, persistencia, límites entre módulos o despliegue.
 
 ## Plantilla inicial

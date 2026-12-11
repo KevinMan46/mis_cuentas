@@ -22,7 +22,7 @@ jobs:
           version: "0.13.10"
       - run: uv sync --locked
       - run: uv run --no-sync python scripts/check_versions.py
-      - run: uv run --no-sync python -m pytest -m "not integration"
+      - run: uv run --no-sync python -m pytest -m "not integration and not ledger_integration"
       - run: uv run --no-sync python -c "from app.main import create_app; create_app()"
       - run: docker compose up --build -d --wait
       - run: curl --fail --silent http://localhost:8000/health/ready
@@ -35,6 +35,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     services:
+      mariadb:
+        image: mariadb:11.8@sha256:f9c8e1499321d4fef75cd16828bfa6e64a108710ab50c27a27e27812f22afc24
+        env:
+          MARIADB_RANDOM_ROOT_PASSWORD: "1"
+          MARIADB_DATABASE: mis_cuentas_test
+          MARIADB_USER: ledger_test
+          MARIADB_PASSWORD: ledger-test-only
+        ports: ["3306:3306"]
+        options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 2s --health-timeout 3s --health-retries 20
       postgres:
         image: postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
         env:
@@ -51,6 +60,7 @@ jobs:
       DATABASE_URL: postgresql+psycopg://template:template@127.0.0.1:5432/template
       TEST_DATABASE_URL: postgresql+psycopg://template:template@127.0.0.1:5432/template
       TEST_REDIS_URL: redis://127.0.0.1:6379/0
+      TEST_LEDGER_DATABASE_URL: mysql+asyncmy://ledger_test:ledger-test-only@127.0.0.1:3306/mis_cuentas_test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,6 +75,8 @@ jobs:
       - run: uv run --no-sync alembic upgrade head
       - run: uv run --no-sync alembic downgrade base && uv run --no-sync alembic upgrade head
       - run: uv run --no-sync alembic check
+      - name: Migrate MariaDB
+        run: DATABASE_URL="$TEST_LEDGER_DATABASE_URL" uv run --no-sync alembic --name ledger upgrade head
       - name: Check PostgreSQL runtime privileges
         if: hashFiles('tests/security/postgres_privileges.sql') != ''
         env:

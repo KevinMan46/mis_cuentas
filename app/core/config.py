@@ -92,6 +92,7 @@ class Settings(BaseSettings):
     database_max_overflow: Annotated[int, Field(ge=0, le=100)] = 5
     database_statement_timeout_ms: Annotated[int, Field(ge=100, le=120000)] = 10000
     database_lock_timeout_ms: Annotated[int, Field(ge=100, le=30000)] = 3000
+    database_tls_ca: str | None = None
     redis_url: str = Field(default="redis://127.0.0.1:6379/0", repr=False)
     redis_enabled: bool = False
     redis_channel: str = "python-backend-template:tasks:v1"
@@ -127,6 +128,10 @@ class Settings(BaseSettings):
     requests_per_minute: Annotated[int, Field(ge=1, le=10000)] = 120
     trusted_hosts: list[str] = ["localhost", "127.0.0.1", "backend", "testserver"]
 
+    @property
+    def uses_mariadb(self) -> bool:
+        return make_url(self.database_url).drivername == "mysql+asyncmy"
+
     @model_validator(mode="after")
     def validate_environment(self) -> Settings:
         if self.app_env == "unconfigured":
@@ -135,24 +140,41 @@ class Settings(BaseSettings):
             database = make_url(self.database_url)
         except ArgumentError, ValueError:
             raise ValueError("Invalid DATABASE_URL") from None
-        if database.drivername != "postgresql+psycopg":
-            raise ValueError("DATABASE_URL must use postgresql+psycopg")
+        if database.drivername not in {"postgresql+psycopg", "mysql+asyncmy"}:
+            raise ValueError("Unsupported DATABASE_URL driver")
+        if self.uses_mariadb and any(
+            (
+                self.graphql_enabled,
+                self.websocket_enabled,
+                self.sse_enabled,
+                self.grpc_enabled,
+                self.redis_enabled,
+            )
+        ):
+            raise ValueError("MariaDB supports the ledger REST profile")
 
         secured = self.app_env not in {"local", "testing"}
         production = self.app_env in {"staging", "production"}
-        schemes = {"https"} if secured else {"https", "http"}
-        try:
-            endpoint(self.oidc_issuer, schemes)
-            if self.oidc_jwks_url is not None:
-                endpoint(self.oidc_jwks_url, schemes)
-        except ValueError:
+        if secured and self.uses_mariadb and not self.database_tls_ca:
             raise ValueError(
-                "Invalid OIDC endpoint; HTTPS is required outside local and testing"
-            ) from None
-        if not self.oidc_audience.strip() or not self.oidc_token_type.strip():
-            raise ValueError(
-                "Explicit OIDC audience and access-token type are required"
+                "MariaDB requires DATABASE_TLS_CA outside local and testing"
             )
+        if self.uses_mariadb and database.query:
+            raise ValueError("Use settings instead of MariaDB URL query parameters")
+        schemes = {"https"} if secured else {"https", "http"}
+        if not self.uses_mariadb:
+            try:
+                endpoint(self.oidc_issuer, schemes)
+                if self.oidc_jwks_url is not None:
+                    endpoint(self.oidc_jwks_url, schemes)
+            except ValueError:
+                raise ValueError(
+                    "Invalid OIDC endpoint; HTTPS is required outside local and testing"
+                ) from None
+            if not self.oidc_audience.strip() or not self.oidc_token_type.strip():
+                raise ValueError(
+                    "Explicit OIDC audience and access-token type are required"
+                )
         if secured and (
             self.app_debug or self.graphql_ide or self.graphql_introspection
         ):
@@ -174,16 +196,19 @@ class Settings(BaseSettings):
                 )
             if (
                 not database.username
-                or database.username in {"postgres", "template"}
+                or database.username in {"postgres", "template", "root"}
                 or not database.host
                 or not database.database
                 or len(password) < 12
                 or password.lower() in UNSAFE_PASSWORDS
                 or any(c in password for c in "<>{}")
-                or database.query.get("sslmode") != "verify-full"
+                or (
+                    not self.uses_mariadb
+                    and database.query.get("sslmode") != "verify-full"
+                )
             ):
                 raise ValueError(
-                    "Production database requires an explicit runtime role, credential and sslmode=verify-full"
+                    "Production database requires an explicit runtime role, credential and verified TLS"
                 )
             if self.redis_enabled:
                 redis = urlsplit(self.redis_url)

@@ -10,11 +10,13 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import JSONResponse
 
 from app.core.config import Settings
-from app.core.dependencies import require_private
+from app.core.database import create_sessions
+from app.core.dependencies import LEDGER_LOGIN_ROUTE, require_private
 from app.core.errors import AppError
 from app.core.middleware import HttpGuard, JsonFormatter, problem
 from app.core.runtime import resources
 from app.modules.health.router import router as health_router
+from app.modules.ledger.router import router as ledger_router
 from app.task_adapters import register_tasks, task_resources
 
 
@@ -42,9 +44,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if telemetry is not None:
                 await stack.enter_async_context(telemetry.lifecycle())
             app.state.runtime = await stack.enter_async_context(resources(settings))
-            app.state.tasks = await stack.enter_async_context(
-                task_resources(app.state.runtime)
-            )
+            if settings.uses_mariadb:
+                from app.modules.ledger.auth import LocalAuth
+
+                state = app.state.runtime
+                state.http_tokens = LocalAuth(create_sessions(state.engine))
+            if not settings.uses_mariadb:
+                app.state.tasks = await stack.enter_async_context(
+                    task_resources(app.state.runtime)
+                )
             yield
 
     app = FastAPI(
@@ -58,7 +66,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/openapi.json" if settings.docs_enabled else None,
     )
     app.include_router(health_router)
-    register_tasks(app, settings)
+    if settings.uses_mariadb:
+        from app.modules.ledger.auth_router import router as auth_router
+
+        app.include_router(ledger_router, prefix="/api/v1")
+        app.include_router(auth_router, prefix="/api/v1")
+    else:
+        register_tasks(app, settings)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_allowed_origins,
@@ -73,6 +87,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         rate=settings.requests_per_minute,
         hsts=settings.app_env in {"staging", "production"},
         observe=telemetry.observe if telemetry else None,
+        login_route=LEDGER_LOGIN_ROUTE if settings.uses_mariadb else None,
     )
     if telemetry is not None:
         app.add_middleware(TraceMiddleware, telemetry=telemetry)

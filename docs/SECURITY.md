@@ -13,6 +13,8 @@ Keycloak es opcional. La verificación de identidad y autorización es obligator
 
 ## Proveedor local y externo
 
+El perfil MariaDB de Mis Cuentas usa un administrador local. Su excepción pública es `POST /api/v1/auth/login`, con un límite de diez solicitudes por minuto por IP y proceso. La CLI provisiona la cuenta, MariaDB guarda el hash Argon2id de la contraseña y el token de sesión dura una hora. El cierre de sesión y el restablecimiento de contraseña revocan sesiones. [Configuración y uso](MIS_CUENTAS.md)
+
 En local, el [inicio rápido](../README.md) levanta Keycloak con el realm `template` y usa Client Credentials de `template-machine`. Para el cliente público `template-web`, crea un usuario en el realm, asigna un rol y usa Authorization Code con PKCE S256, `state` y una redirect URI registrada. Canjea con el `code_verifier` original mediante una librería OAuth. Guarda credenciales máquina fuera del navegador y emplea identidades dedicadas en pruebas.
 
 Con un proveedor externo, configura `OIDC_ISSUER` exactamente como `iss`, `OIDC_AUDIENCE` como el recurso y `OIDC_ROLE_PERMISSIONS` como JSON, por ejemplo `{"inventory-reader":["inventory:read"]}`. El verificador lee roles en `realm_access.roles` o `roles` si no hay objeto `realm_access`. Comprueba que tu proveedor emita estos claims. El token admite **RS256**, `kid` y un claim **`typ` en el payload** conforme a `OIDC_TOKEN_TYPE` (por defecto `Bearer`). Una cabecera JWT `typ` por sí sola es insuficiente. La aplicación usa discovery y JWKS. Usa `OIDC_JWKS_URL` cuando necesites una ruta distinta y confiable, como la dirección interna del proveedor en Compose.

@@ -1,12 +1,14 @@
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
+from typing import Protocol
 
 import httpx
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.config import Settings
 from app.core.database import create_engine
+from app.core.principal import Principal
 from app.core.security import TokenVerifier
 from app.integrations.http import create_http_client
 
@@ -17,6 +19,11 @@ class Runtime:
     engine: AsyncEngine
     http: httpx.AsyncClient
     tokens: TokenVerifier
+    http_tokens: BearerVerifier | None = None
+
+
+class BearerVerifier(Protocol):
+    async def bearer(self, authorization: str | None) -> Principal: ...
 
 
 @asynccontextmanager

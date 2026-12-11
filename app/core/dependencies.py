@@ -4,12 +4,13 @@ from fastapi import Depends, Request, WebSocketException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.requests import HTTPConnection
 
-from app.core.errors import unauthorized
+from app.core.errors import AppError, unauthorized
 from app.core.principal import Principal
 from app.core.runtime import Runtime
 
 bearer = HTTPBearer(auto_error=False)
 PUBLIC_HTTP_ROUTES = frozenset({("GET", "/health/live"), ("GET", "/health/ready")})
+LEDGER_LOGIN_ROUTE = ("POST", "/api/v1/auth/login")
 
 
 def runtime(request: HTTPConnection) -> Runtime:
@@ -23,7 +24,13 @@ async def authenticate_request(request: HTTPConnection) -> Principal:
     values = request.headers.getlist("authorization")
     if len(values) != 1:
         raise unauthorized()
-    principal = await runtime(request).tokens.bearer(values[0])
+    state = runtime(request)
+    verifier = state.http_tokens if state.settings.uses_mariadb else state.tokens
+    if verifier is None:
+        raise AppError(
+            "auth_unavailable", "Authentication is temporarily unavailable.", 503
+        )
+    principal = await verifier.bearer(values[0])
     request.state.principal = principal
     return principal
 
@@ -36,6 +43,8 @@ async def require_private(request: HTTPConnection) -> None:
         raise WebSocketException(code=1008)
     route = (request.scope["method"], request.scope["path"])
     if route in PUBLIC_HTTP_ROUTES:
+        return
+    if route == LEDGER_LOGIN_ROUTE and runtime(request).settings.uses_mariadb:
         return
     if route == ("GET", "/graphql") and runtime(request).settings.graphql_ide:
         return

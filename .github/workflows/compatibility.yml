@@ -17,6 +17,16 @@ jobs:
   candidate:
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    services:
+      mariadb:
+        image: mariadb:11.8@sha256:f9c8e1499321d4fef75cd16828bfa6e64a108710ab50c27a27e27812f22afc24
+        env:
+          MARIADB_RANDOM_ROOT_PASSWORD: "1"
+          MARIADB_DATABASE: mis_cuentas_test
+          MARIADB_USER: ledger_test
+          MARIADB_PASSWORD: ledger-test-only
+        ports: ["3306:3306"]
+        options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 2s --health-timeout 3s --health-retries 20
     defaults:
       run:
         shell: bash
@@ -26,6 +36,7 @@ jobs:
       DATABASE_URL: postgresql+psycopg://template:template@127.0.0.1:5432/template
       TEST_DATABASE_URL: postgresql+psycopg://template:template@127.0.0.1:5432/template
       TEST_REDIS_URL: redis://127.0.0.1:6379/0
+      TEST_LEDGER_DATABASE_URL: mysql+asyncmy://ledger_test:ledger-test-only@127.0.0.1:3306/mis_cuentas_test
       CANDIDATE_PYTHON: ${{ inputs.python }}
       CANDIDATE_PACKAGES: ${{ inputs.packages }}
       TRIGGER: ${{ github.event_name }}
@@ -67,7 +78,7 @@ jobs:
           UV_PROJECT_ENVIRONMENT: .venv-compat-min
         run: |
           uv sync --locked
-          uv run --no-sync python -m pytest -m "not integration" --junitxml="$RUNNER_TEMP/candidate-min.xml"
+          uv run --no-sync python -m pytest -m "not integration and not ledger_integration" --junitxml="$RUNNER_TEMP/candidate-min.xml"
           uv run --no-sync python -c "from app.main import create_app; create_app()"
       - name: Check integrations, contracts and security
         env:
@@ -86,6 +97,7 @@ jobs:
           uv run --no-sync alembic downgrade base
           uv run --no-sync alembic upgrade head
           uv run --no-sync alembic check
+          DATABASE_URL="$TEST_LEDGER_DATABASE_URL" uv run --no-sync alembic --name ledger upgrade head
           if [[ -f tests/security/postgres_privileges.sql ]]; then
             { printf 'BEGIN;\n'; cat config/postgres/runtime-privileges.sql tests/security/postgres_privileges.sql; printf 'ROLLBACK;\n'; } |
               docker compose exec -T db psql -v ON_ERROR_STOP=1 -U template -d template
