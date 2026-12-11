@@ -14,7 +14,7 @@ mariadb = ["asyncmy>=0.2.18,<0.3", "argon2-cffi>=25.1,<26", "anyio>=4,<5"]
 graphql = ["strawberry-graphql>=0.341,<1"]
 grpc = ["grpcio>=1.86,<1.87", "grpcio-health-checking>=1.86,<1.87", "protobuf>=7.35,<8"]
 redis = ["redis>=8.2,<9"]
-realtime = ["websockets>=15,<17"]
+realtime = ["websockets>=15,<18"]
 observability = ["opentelemetry-sdk>=1.45,<2", "opentelemetry-exporter-otlp-proto-http>=1.45,<2"]
 
 [dependency-groups]
