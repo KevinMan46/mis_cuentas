@@ -1,0 +1,38 @@
+version: 2
+updates:
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    labels: ["dependencies"]
+    groups:
+      web-patches:
+        patterns: ["fastapi", "starlette", "uvicorn", "httpx", "httpx2"]
+        update-types: ["patch"]
+      data-patches:
+        patterns: ["sqlalchemy", "alembic", "psycopg", "psycopg-binary"]
+        update-types: ["patch"]
+      development:
+        patterns: ["ruff", "mypy", "pytest", "pytest-*", "pip-audit", "packaging", "locust"]
+        update-types: ["minor", "patch"]
+      grpc-series:
+        patterns: ["grpcio", "grpcio-tools", "grpcio-health-checking"]
+        update-types: ["minor", "patch"]
+      telemetry-series:
+        patterns: ["opentelemetry-*"]
+        update-types: ["minor", "patch"]
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    labels: ["dependencies"]
+  - package-ecosystem: "docker-compose"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    labels: ["dependencies"]
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    labels: ["dependencies"]

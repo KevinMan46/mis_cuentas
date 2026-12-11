@@ -1,0 +1,133 @@
+x-app-env: &app-env
+  APP_ENV: local
+  DATABASE_URL: postgresql+psycopg://template:template@db:5432/template
+  OIDC_ISSUER: http://localhost:8080/realms/template
+  OIDC_JWKS_URL: http://keycloak:8080/realms/template/protocol/openid-connect/certs
+  OIDC_AUDIENCE: tasks-api
+  REDIS_ENABLED: ${REDIS_ENABLED:-false}
+  REDIS_URL: redis://redis:6379/0
+  REDIS_CHANNEL: ${REDIS_CHANNEL:-python-backend-template:tasks:v1}
+  OTEL_ENABLED: ${OTEL_ENABLED:-false}
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
+
+x-options: &options
+  context: .
+  args:
+    INSTALL_OPTIONAL: ${INSTALL_OPTIONAL:-false}
+    INSTALL_EXTRAS: ${INSTALL_EXTRAS:-}
+
+x-app-hardening: &app-hardening
+  read_only: true
+  tmpfs: ["/tmp:size=64m,mode=1777,nosuid,nodev,noexec"]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  pids_limit: 200
+  mem_limit: 512m
+  cpus: 2.0
+
+services:
+  db:
+    image: postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+    environment:
+      POSTGRES_USER: template
+      POSTGRES_PASSWORD: template
+      POSTGRES_DB: template
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5432}:5432"]
+    volumes: ["postgres-data:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U template -d template"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    image: python-backend-template-migrate:0.1.0
+    <<: *app-hardening
+    build: .
+    command: ["alembic", "upgrade", "head"]
+    environment: *app-env
+    depends_on:
+      db:
+        condition: service_healthy
+
+  backend:
+    image: python-backend-template:0.1.0
+    <<: *app-hardening
+    build: *options
+    environment:
+      <<: *app-env
+      GRAPHQL_ENABLED: ${GRAPHQL_ENABLED:-false}
+      GRAPHQL_IDE: ${GRAPHQL_IDE:-false}
+      GRAPHQL_INTROSPECTION: ${GRAPHQL_INTROSPECTION:-false}
+      WEBSOCKET_ENABLED: ${WEBSOCKET_ENABLED:-false}
+      SSE_ENABLED: ${SSE_ENABLED:-false}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-[]}
+    ports: ["127.0.0.1:${APP_PORT:-8000}:8000"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+        required: false
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://localhost:8000/health/ready', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+
+  grpc:
+    profiles: ["grpc"]
+    image: python-backend-template-grpc:0.1.0
+    <<: *app-hardening
+    build:
+      context: .
+      args:
+        REQUIRED_EXTRA: grpc
+        INSTALL_OPTIONAL: ${INSTALL_OPTIONAL:-false}
+        INSTALL_EXTRAS: ${GRPC_EXTRAS:-}
+    command: ["python", "-m", "app.grpc_server"]
+    environment:
+      <<: *app-env
+      GRPC_ENABLED: "true"
+      GRPC_HOST: 0.0.0.0
+    ports: ["127.0.0.1:50051:50051"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import grpc; from grpc_health.v1 import health_pb2 as p, health_pb2_grpc as g; c=grpc.insecure_channel('localhost:50051'); assert g.HealthStub(c).Check(p.HealthCheckRequest(service='tasks.v1.TaskService'),timeout=3).status==p.HealthCheckResponse.SERVING"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+        required: false
+
+  redis:
+    profiles: ["redis"]
+    image: redis:8.12.0-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
+    ports: ["127.0.0.1:${REDIS_PORT:-6379}:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  keycloak:
+    profiles: ["identity"]
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
+    command: ["start-dev", "--import-realm", "--hostname=http://localhost:8080", "--hostname-backchannel-dynamic=true"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: local-admin-only
+    ports: ["127.0.0.1:8080:8080"]
+    volumes: ["./config/keycloak:/opt/keycloak/data/import:ro"]
+
+  collector:
+    profiles: ["observability"]
+    image: otel/opentelemetry-collector:0.166.0@sha256:5dfb40297a8da893e4e9b6b98d3ddbdd9082f73611170d6381e355e08b235334
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes: ["./config/otel.yaml:/etc/otelcol/config.yaml:ro"]
+
+volumes:
+  postgres-data:

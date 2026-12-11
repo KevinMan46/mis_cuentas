@@ -1,0 +1,232 @@
+from ipaddress import ip_address
+from typing import Annotated, Literal
+from urllib.parse import SplitResult, urlsplit
+
+from pydantic import Field, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
+
+Environment = Literal[
+    "unconfigured", "local", "testing", "development", "staging", "production"
+]
+UNSAFE_PASSWORDS = {
+    "template",
+    "password",
+    "changeme",
+    "replace-me",
+    "secret",
+    "example",
+}
+
+
+def endpoint(value: str, schemes: set[str]) -> SplitResult:
+    if (
+        any(character.isspace() or ord(character) < 32 for character in value)
+        or "\\" in value
+    ):
+        raise ValueError("Invalid endpoint URL")
+    parsed = urlsplit(value)
+    if (
+        parsed.scheme not in schemes
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.query
+        or parsed.fragment
+        or (parsed.port is not None and parsed.port < 1)
+    ):
+        raise ValueError("Invalid endpoint URL")
+    return parsed
+
+
+def origin(url: SplitResult) -> tuple[str, str | None, int]:
+    return url.scheme, url.hostname, url.port or (443 if url.scheme == "https" else 80)
+
+
+def concrete_host(host: str, *, production: bool) -> bool:
+    if not host or host.endswith(".") or "*" in host:
+        return False
+    normalized = host.lower()
+    if normalized == "localhost" or normalized.endswith(".localhost"):
+        return not production
+    try:
+        addr = ip_address(normalized.strip("[]"))
+    except ValueError:
+        labels = normalized.split(".")
+        return all(
+            label
+            and len(label) <= 63
+            and label[0].isalnum()
+            and label[-1].isalnum()
+            and all(
+                char.isascii() and (char.isalnum() or char == "-") for char in label
+            )
+            for label in labels
+        ) and (not production or len(labels) > 1)
+    return not production or not (
+        addr.is_loopback or addr.is_unspecified or addr.is_multicast
+    )
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        extra="ignore",
+        hide_input_in_errors=True,
+    )
+
+    app_name: str = "Python Backend Template"
+    app_version: str = "0.1.0"
+    app_env: Environment = "unconfigured"
+    app_host: str = "127.0.0.1"
+    app_port: Annotated[int, Field(ge=1, le=65535)] = 8000
+    app_debug: bool = False
+    docs_enabled: bool = True
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    database_url: str = Field(
+        default="postgresql+psycopg://template:template@127.0.0.1:5432/template",
+        repr=False,
+    )
+    database_pool_size: Annotated[int, Field(ge=1, le=100)] = 5
+    database_max_overflow: Annotated[int, Field(ge=0, le=100)] = 5
+    database_statement_timeout_ms: Annotated[int, Field(ge=100, le=120000)] = 10000
+    database_lock_timeout_ms: Annotated[int, Field(ge=100, le=30000)] = 3000
+    redis_url: str = Field(default="redis://127.0.0.1:6379/0", repr=False)
+    redis_enabled: bool = False
+    redis_channel: str = "python-backend-template:tasks:v1"
+    cors_allowed_origins: list[str] = []
+    oidc_issuer: str = "http://localhost:8080/realms/template"
+    oidc_audience: str = "tasks-api"
+    oidc_role_permissions: dict[str, set[str]] = {
+        "task-reader": {"tasks:read"},
+        "task-writer": {"tasks:read", "tasks:write"},
+    }
+    oidc_jwks_url: str | None = None
+    oidc_token_type: str = "Bearer"  # noqa: S105 - access-token claim, not a credential
+    oidc_max_token_lifetime_seconds: Annotated[int, Field(ge=60, le=86400)] = 3600
+    graphql_enabled: bool = False
+    graphql_ide: bool = False
+    graphql_introspection: bool = False
+    websocket_enabled: bool = False
+    websocket_allow_originless: bool = False
+    sse_enabled: bool = False
+    grpc_enabled: bool = False
+    grpc_host: str = "127.0.0.1"
+    grpc_port: Annotated[int, Field(ge=1, le=65535)] = 50051
+    grpc_cert: str | None = None
+    grpc_key: str | None = None
+    grpc_client_ca: str | None = None
+    otel_enabled: bool = False
+    max_body_bytes: Annotated[int, Field(ge=1024, le=1048576)] = 65536
+    http_concurrency_limit: Annotated[int, Field(ge=2, le=10000)] = 200
+    stream_limit: Annotated[int, Field(ge=1, le=10000)] = 100
+    stream_limit_per_ip: Annotated[int, Field(ge=1, le=10000)] = 20
+    stream_limit_per_subject: Annotated[int, Field(ge=1, le=10000)] = 8
+    stream_max_seconds: Annotated[int, Field(ge=1, le=86400)] = 1800
+    requests_per_minute: Annotated[int, Field(ge=1, le=10000)] = 120
+    trusted_hosts: list[str] = ["localhost", "127.0.0.1", "backend", "testserver"]
+
+    @model_validator(mode="after")
+    def validate_environment(self) -> Settings:
+        if self.app_env == "unconfigured":
+            raise ValueError("Select APP_ENV explicitly")
+        try:
+            database = make_url(self.database_url)
+        except ArgumentError, ValueError:
+            raise ValueError("Invalid DATABASE_URL") from None
+        if database.drivername != "postgresql+psycopg":
+            raise ValueError("DATABASE_URL must use postgresql+psycopg")
+
+        secured = self.app_env not in {"local", "testing"}
+        production = self.app_env in {"staging", "production"}
+        schemes = {"https"} if secured else {"https", "http"}
+        try:
+            endpoint(self.oidc_issuer, schemes)
+            if self.oidc_jwks_url is not None:
+                endpoint(self.oidc_jwks_url, schemes)
+        except ValueError:
+            raise ValueError(
+                "Invalid OIDC endpoint; HTTPS is required outside local and testing"
+            ) from None
+        if not self.oidc_audience.strip() or not self.oidc_token_type.strip():
+            raise ValueError(
+                "Explicit OIDC audience and access-token type are required"
+            )
+        if secured and (
+            self.app_debug or self.graphql_ide or self.graphql_introspection
+        ):
+            raise ValueError(
+                "Debug and GraphQL development features require local or testing"
+            )
+        if production:
+            password = (database.password or "").strip()
+            if (
+                self.docs_enabled
+                or not self.trusted_hosts
+                or any(
+                    not concrete_host(host, production=True)
+                    for host in self.trusted_hosts
+                )
+            ):
+                raise ValueError(
+                    "Disable docs and supply secure database and host settings"
+                )
+            if (
+                not database.username
+                or database.username in {"postgres", "template"}
+                or not database.host
+                or not database.database
+                or len(password) < 12
+                or password.lower() in UNSAFE_PASSWORDS
+                or any(c in password for c in "<>{}")
+                or database.query.get("sslmode") != "verify-full"
+            ):
+                raise ValueError(
+                    "Production database requires an explicit runtime role, credential and sslmode=verify-full"
+                )
+            if self.redis_enabled:
+                redis = urlsplit(self.redis_url)
+                redis_password = (redis.password or "").strip()
+                if (
+                    redis.scheme != "rediss"
+                    or not redis.hostname
+                    or not redis.username
+                    or len(redis_password) < 12
+                    or redis_password.lower() in UNSAFE_PASSWORDS
+                    or redis.query
+                    or redis.fragment
+                    or not self.redis_channel.strip()
+                    or self.redis_channel
+                    == type(self).model_fields["redis_channel"].default
+                ):
+                    raise ValueError(
+                        "Production Redis requires TLS, ACL credentials and an explicit channel"
+                    )
+        if not self.trusted_hosts or any(
+            not concrete_host(host, production=production)
+            for host in self.trusted_hosts
+        ):
+            raise ValueError("Configure explicit trusted hosts")
+        for value in self.cors_allowed_origins:
+            try:
+                parsed = endpoint(value, schemes)
+                if parsed.path or not concrete_host(
+                    parsed.hostname or "", production=production
+                ):
+                    raise ValueError
+            except ValueError:
+                raise ValueError("Configure explicit CORS origins") from None
+        if (
+            self.graphql_ide or self.graphql_introspection
+        ) and not self.graphql_enabled:
+            raise ValueError("GraphQL tools require GRAPHQL_ENABLED")
+        if bool(self.grpc_cert) != bool(self.grpc_key) or (
+            self.grpc_client_ca and not self.grpc_cert
+        ):
+            raise ValueError(
+                "Configure a certificate and key before enabling gRPC TLS or mTLS"
+            )
+        if self.grpc_enabled and secured and not self.grpc_cert:
+            raise ValueError("gRPC TLS is required outside local and testing")
+        return self

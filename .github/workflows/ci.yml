@@ -1,0 +1,130 @@
+name: Backend checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+env:
+  APP_ENV: testing
+jobs:
+  base:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+      - run: uv sync --locked
+      - run: uv run --no-sync python scripts/check_versions.py
+      - run: uv run --no-sync python -m pytest -m "not integration"
+      - run: uv run --no-sync python -c "from app.main import create_app; create_app()"
+      - run: docker compose up --build -d --wait
+      - run: curl --fail --silent http://localhost:8000/health/ready
+      - run: curl --fail --silent http://localhost:8000/openapi.json -o /dev/null
+      - if: always()
+        run: docker compose logs --no-color
+      - if: always()
+        run: docker compose down
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+        env:
+          POSTGRES_USER: template
+          POSTGRES_PASSWORD: template
+          POSTGRES_DB: template
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U template -d template" --health-interval 2s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:8.12.0-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql+psycopg://template:template@127.0.0.1:5432/template
+      TEST_DATABASE_URL: postgresql+psycopg://template:template@127.0.0.1:5432/template
+      TEST_REDIS_URL: redis://127.0.0.1:6379/0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+      - run: uv sync --locked --all-extras --all-groups
+      - run: uv run --no-sync alembic upgrade head
+      - run: uv run --no-sync alembic downgrade base && uv run --no-sync alembic upgrade head
+      - run: uv run --no-sync alembic check
+      - name: Check PostgreSQL runtime privileges
+        if: hashFiles('tests/security/postgres_privileges.sql') != ''
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          { printf 'BEGIN;\n'; cat config/postgres/runtime-privileges.sql tests/security/postgres_privileges.sql; printf 'ROLLBACK;\n'; } | docker exec -i "$POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U template -d template
+      - run: uv run --no-sync python scripts/check.py
+      - run: uv run --no-sync python scripts/check_derived.py
+      - run: uv run --no-sync pip-audit --local
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: coverage
+          path: coverage.xml
+
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install verified scanners
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$(mktemp -d)"
+          cd "$tools"
+          curl -fsSLo gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          curl -fsSLo trivy.tar.gz https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+          printf '%s\n' \
+            '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz' \
+            'c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tar.gz' | sha256sum -c -
+          tar -xf gitleaks.tar.gz gitleaks
+          tar -xf trivy.tar.gz trivy
+          printf '%s\n' "$tools" >> "$GITHUB_PATH"
+      - run: gitleaks git --redact=100 --no-banner .
+      - run: gitleaks dir --redact=100 --no-banner .
+      - run: install -d security-artifacts
+      - run: trivy config --disable-telemetry --severity HIGH,CRITICAL --exit-code 1 --format json --output security-artifacts/dockerfile.json Dockerfile
+      - run: docker build -t security-min:ci .
+      - run: docker build --build-arg INSTALL_OPTIONAL=true -t security-full:ci .
+      - name: SBOM and high severity vulnerability gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          for profile in min full; do
+            trivy image --image-src docker --disable-telemetry --format cyclonedx --output "security-artifacts/$profile.cdx.json" "security-$profile:ci"
+          done
+          blocked=0
+          for profile in min full; do
+            trivy image --image-src docker --disable-telemetry --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --format json --output "security-artifacts/$profile-vulnerabilities.json" "security-$profile:ci" || blocked=1
+          done
+          exit "$blocked"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: security-reports
+          path: security-artifacts/*.json
+          retention-days: 14

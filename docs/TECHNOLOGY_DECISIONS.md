@@ -1,0 +1,23 @@
+# Decisiones técnicas
+
+Parte de una necesidad observable y evalúa compatibilidad, seguridad, pruebas y operación. Los ejemplos orientan la elección.
+
+| Decisión | Predeterminado y cuándo basta | Cuándo cambiar y costo | Ejemplo y error frecuente |
+| --- | --- | --- | --- |
+| REST / GraphQL | REST para recursos y formas de respuesta estables | GraphQL para clientes con selecciones muy distintas y relaciones. Añade límites de consulta, cache y control de N+1 | Dashboard con campos seleccionables. Evita exponer directamente el modelo ORM. |
+| REST / gRPC | REST para navegadores, API externa y herramientas HTTP | gRPC entre servicios con contratos tipados o streaming y beneficios medibles. Introduce Protobuf, HTTP/2 y gestión de compatibilidad/TLS | Servicio antifraude en Go. Evita RPC entre módulos que comparten proceso. |
+| WebSocket / SSE | SSE para notificaciones unidireccionales | WebSocket cuando el cliente necesita enviar mensajes durante la sesión. Implica autenticación, límites, heartbeat y reconexión | SSE para progreso, WS para chat. Evita usar WS solo para sustituir una respuesta simple. |
+| WebSocket / polling | Polling si eventos son raros y se tolera retraso | WS para interacción frecuente de baja latencia. Mantiene conexiones y requiere capacidad durante picos | Consulta cada 30 s para estado de lote. Evita sondeos agresivos sin backoff. |
+| PostgreSQL / Redis | PostgreSQL para persistencia y transacciones | Redis para caché o Pub/Sub medidos. Añade invalidación, consumo de memoria y tratamiento de caídas | Pub/Sub entre réplicas. Evita usar Pub/Sub como registro durable. |
+| Síncrono / asíncrono | Código directo para lógica pura e I/O de las librerías async disponibles mediante `await` | Usa concurrencia acotada si hay espera de I/O independiente. Mueve CPU intensiva a procesos; las librerías bloqueantes requieren aislamiento | Dos consultas a APIs independientes con timeout. Evita bloquear el event loop con un SDK síncrono. |
+| BackgroundTasks / worker durable | Tarea local breve y tolerante a pérdida después de responder | Worker si importa entrega, reintento o recuperación. Necesita cola, idempotencia y operación | Limpieza efímera local frente a generar una factura. Evita confirmar trabajo crítico antes de persistirlo. |
+| Llamada directa / eventos | Llamada a servicio público si el resultado debe decidir la operación | Evento si los consumidores evolucionan por separado. Introduce coordinación, versionado y consistencia eventual | Guardar stock y emitir aviso posterior. Evita crear un bus para invocar una función. |
+| Monolito / microservicios | Monolito modular si un despliegue y un equipo cumplen objetivos | Extrae un límite estable si necesita escalar, aislar fallos o evolucionar por separado. Aumenta operación y elimina transacciones locales compartidas | Un motor de procesamiento independiente. Evita dividir por capas técnicas. |
+| Réplicas / optimización | Mide y elimina cuellos localizados primero | Añade réplicas cuando la carga paralelizable lo requiera. Cuesta coordinación y multiplica conexiones | Indexa consulta lenta antes de añadir instancias. Evita esconder saturación de DB escalando solo la API. |
+| Python / Go | Python para mantener un stack y reutilizar ecosistema | Evalúa Go si un servicio aislable no alcanza objetivos tras optimizar y hay capacidad operativa para dos stacks | Worker de ingestión con consumo medido. Evita reescribir el backend completo por conjeturas. |
+| ORM / Core / SQL | ORM para modelos y mutaciones habituales | Core o SQL parametrizado para consultas medidas, lotes o agregados complejos. Aumenta el control y el mantenimiento | Consulta analítica con CTE. Evita concatenar parámetros o abandonar el ORM por estilo. |
+| Función / clase | Función para transformación o decisión sin estado | Clase si agrupa dependencias o un ciclo de vida coherente. Introduce interfaz y estado | Función normaliza SKU; servicio agrupa sesiones y operaciones. Evita clases que solo envuelvan una llamada. |
+| Consulta directa / repositorio | Acceso controlado en el servicio de un módulo sencillo | Repositorio si consultas se reutilizan o tienen detalle considerable. Añade una frontera que hay que mantener | Filtro de tareas por propietario. Evita repositorios CRUD genéricos que oculten transacciones. |
+| Capas ligeras / hexagonal | Router, servicio y persistencia según necesidad | Puertos y adaptadores cuando hay variantes reales o sustitución útil. Cuesta contratos y más puntos de navegación | Dos proveedores de pago verificables. Evita interfaces para cada clase. |
+
+Revisa señales operativas en [evolución](EVOLUTION.md) y las opciones listas en [capacidades](CAPABILITIES.md).

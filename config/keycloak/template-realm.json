@@ -1,0 +1,50 @@
+{
+  "realm": "template",
+  "enabled": true,
+  "sslRequired": "external",
+  "accessTokenLifespan": 300,
+  "bruteForceProtected": true,
+  "failureFactor": 5,
+  "roles": {"realm": [{"name": "task-reader"}, {"name": "task-writer"}]},
+  "clients": [
+    {
+      "clientId": "template-machine",
+      "enabled": true,
+      "publicClient": false,
+      "fullScopeAllowed": false,
+      "secret": "local-machine-only",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocolMappers": [{
+        "name": "tasks audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
+        "config": {"included.custom.audience": "tasks-api", "access.token.claim": "true"}
+      }]
+    },
+    {
+      "clientId": "template-web",
+      "enabled": true,
+      "publicClient": true,
+      "fullScopeAllowed": false,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:3000/callback"],
+      "webOrigins": ["http://localhost:3000"],
+      "attributes": {"pkce.code.challenge.method": "S256"},
+      "protocolMappers": [{
+        "name": "tasks audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
+        "config": {"included.custom.audience": "tasks-api", "access.token.claim": "true"}
+      }]
+    }
+  ],
+  "scopeMappings": [
+    {"client": "template-machine", "roles": ["task-writer"]},
+    {"client": "template-web", "roles": ["task-reader", "task-writer"]}
+  ],
+  "users": [{
+    "username": "service-account-template-machine",
+    "enabled": true,
+    "serviceAccountClientId": "template-machine",
+    "realmRoles": ["task-writer"]
+  }]
+}

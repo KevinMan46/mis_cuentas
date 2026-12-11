@@ -1,0 +1,113 @@
+name: Candidate compatibility
+on:
+  workflow_dispatch:
+    inputs:
+      python:
+        description: "Exact Python candidate, e.g. 3.16.0b1 (empty uses the stable pin)"
+        type: string
+      packages:
+        description: "Space-separated packages or exact pins within current constraints"
+        type: string
+  schedule:
+    - cron: "23 9 * * 2"
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: bash
+        working-directory: candidate
+    env:
+      APP_ENV: testing
+      DATABASE_URL: postgresql+psycopg://template:template@127.0.0.1:5432/template
+      TEST_DATABASE_URL: postgresql+psycopg://template:template@127.0.0.1:5432/template
+      TEST_REDIS_URL: redis://127.0.0.1:6379/0
+      CANDIDATE_PYTHON: ${{ inputs.python }}
+      CANDIDATE_PACKAGES: ${{ inputs.packages }}
+      TRIGGER: ${{ github.event_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: candidate/.python-version
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+      - name: Check baseline and resolve candidate
+        run: |
+          uv sync --locked
+          uv run --no-sync python scripts/check_versions.py --inventory > "$RUNNER_TEMP/stable-stack.txt"
+          args=()
+          if [[ "$TRIGGER" == schedule ]]; then
+            CANDIDATE_PACKAGES='fastapi starlette'
+          fi
+          if [[ -n "$CANDIDATE_PYTHON" ]]; then
+            [[ "$CANDIDATE_PYTHON" =~ ^3\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+)?$ ]]
+            uv python install "$CANDIDATE_PYTHON"
+            uv python pin "$CANDIDATE_PYTHON"
+            sed -i -E "s/^requires-python = .*/requires-python = \"==$CANDIDATE_PYTHON\"/" pyproject.toml
+            args+=(--python "$CANDIDATE_PYTHON")
+          fi
+          read -r -a packages <<< "$CANDIDATE_PACKAGES"
+          for package in "${packages[@]}"; do
+            [[ "$package" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*(==[0-9][a-zA-Z0-9.+-]*)?$ ]]
+            args+=(--upgrade-package "$package")
+          done
+          uv lock "${args[@]}"
+          git diff --stat -- pyproject.toml .python-version uv.lock
+      - name: Check the minimum profile
+        env:
+          UV_PROJECT_ENVIRONMENT: .venv-compat-min
+        run: |
+          uv sync --locked
+          uv run --no-sync python -m pytest -m "not integration" --junitxml="$RUNNER_TEMP/candidate-min.xml"
+          uv run --no-sync python -c "from app.main import create_app; create_app()"
+      - name: Check integrations, contracts and security
+        env:
+          UV_PROJECT_ENVIRONMENT: .venv-compat-full
+          POSTGRES_PORT: "5432"
+          REDIS_PORT: "6379"
+        run: |
+          docker compose up -d --wait db redis
+          uv sync --locked --all-extras --all-groups
+          args=()
+          if [[ -n "$CANDIDATE_PYTHON" ]]; then
+            args+=(--candidate-python)
+          fi
+          uv run --no-sync python scripts/check_versions.py --inventory "${args[@]}" > "$RUNNER_TEMP/candidate-stack.txt"
+          uv run --no-sync alembic upgrade head
+          uv run --no-sync alembic downgrade base
+          uv run --no-sync alembic upgrade head
+          uv run --no-sync alembic check
+          if [[ -f tests/security/postgres_privileges.sql ]]; then
+            { printf 'BEGIN;\n'; cat config/postgres/runtime-privileges.sql tests/security/postgres_privileges.sql; printf 'ROLLBACK;\n'; } |
+              docker compose exec -T db psql -v ON_ERROR_STOP=1 -U template -d template
+          fi
+          uv run --no-sync python scripts/check.py "${args[@]}"
+          uv run --no-sync pip-audit --local
+      - name: Build the candidate minimum image
+        if: inputs.python == ''
+        run: docker build -t backend-candidate:min .
+      - name: Capture the candidate diff
+        if: always()
+        run: git diff -- .python-version pyproject.toml uv.lock > "$RUNNER_TEMP/candidate.diff"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: compatibility
+          retention-days: 14
+          path: |
+            ${{ runner.temp }}/stable-stack.txt
+            ${{ runner.temp }}/candidate-stack.txt
+            ${{ runner.temp }}/candidate.diff
+            ${{ runner.temp }}/candidate-min.xml
+            candidate/coverage.xml
+      - if: always()
+        run: docker compose down --volumes

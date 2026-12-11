@@ -1,0 +1,69 @@
+[project]
+name = "python-backend-template"
+version = "0.1.0"
+description = "Plantilla de backend Python con arquitectura modular"
+requires-python = ">=3.15,<3.16"
+dependencies = [
+    "alembic>=1.20,<2", "fastapi>=0.165,<1", "httpx>=0.29,<1",
+    "psycopg[binary]>=3.3,<4", "pydantic>=2.14,<3", "pydantic-settings>=2.16,<3",
+    "pyjwt[crypto]>=2.15,<3", "sqlalchemy[asyncio]>=2.0,<3", "uvicorn>=0.55,<1",
+]
+
+[project.optional-dependencies]
+graphql = ["strawberry-graphql>=0.341,<1"]
+grpc = ["grpcio>=1.86,<1.87", "grpcio-health-checking>=1.86,<1.87", "protobuf>=7.35,<8"]
+redis = ["redis>=8.2,<9"]
+realtime = ["websockets>=15,<17"]
+observability = ["opentelemetry-sdk>=1.45,<2", "opentelemetry-exporter-otlp-proto-http>=1.45,<2"]
+
+[dependency-groups]
+dev = ["ruff>=0.17,<1", "mypy>=2.4,<3", "pip-audit>=2.10,<3", "packaging>=26,<27"]
+test = ["httpx2>=2.17,<3", "pytest>=9.2,<10", "pytest-asyncio>=1.5,<2", "pytest-cov>=7.1,<8"]
+codegen = ["grpcio-tools>=1.86,<1.87"]
+performance = ["locust>=2.47,<3"]
+
+[tool.uv]
+package = false
+default-groups = ["dev", "test"]
+
+[tool.ruff]
+target-version = "py315"
+extend-exclude = ["app/generated", ".venv-*"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B", "ASYNC", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+"scripts/**" = ["S603", "S607"]
+
+[tool.mypy]
+strict = true
+enable_error_code = ["deprecated"]
+follow_imports_for_stubs = true
+exclude = ["app/generated"]
+
+[[tool.mypy.overrides]]
+module = ["app.generated.*", "grpc", "grpc.*", "grpc_health.*"]
+follow_imports = "skip"
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = [
+    "default::DeprecationWarning",
+    "default::FutureWarning",
+    "error::DeprecationWarning:app(\\.|$)",
+    "error::FutureWarning:app(\\.|$)",
+]
+markers = ["integration: requiere un PostgreSQL de pruebas con migraciones aplicadas"]
+
+[tool.coverage.run]
+source = ["app"]
+omit = ["app/generated/*"]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true

@@ -1,0 +1,8 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Generated environments, caches and reports are outside the source scan"
+paths = [
+  '''(^|[\\/])(\.git|\.venv(?:-[^\\/]+)?|__pycache__|\.pytest_cache|\.ruff_cache|\.mypy_cache|security-artifacts)([\\/]|$)''',
+]
