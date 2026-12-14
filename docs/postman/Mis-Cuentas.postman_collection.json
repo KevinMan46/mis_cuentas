@@ -1,0 +1,2850 @@
+{
+  "info": {
+    "name": "Mis Cuentas API",
+    "description": "Peticiones individuales para el backend de Mis Cuentas.\n\nConfigura base_url, username y password en Variables y ejecuta Iniciar sesión.\n\nCuando una URL incluye :client_id, :account_id o :input_id, escribe el número en Params → Path Variables de esa petición.\n\nPara ejecutar las pruebas automáticas, selecciona solo la carpeta Flujo automático de prueba. Esa carpeta crea y después elimina sus propios registros.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000",
+      "description": "URL del backend sin barra final."
+    },
+    {
+      "key": "username",
+      "value": "admin",
+      "description": "Nombre del administrador local."
+    },
+    {
+      "key": "password",
+      "value": "",
+      "description": "Contraseña del administrador. Completa el valor local en Postman."
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "demo_origin",
+      "value": "",
+      "description": "La administra el flujo automático de prueba."
+    },
+    {
+      "key": "demo_client_id",
+      "value": "",
+      "description": "La administra el flujo automático de prueba."
+    },
+    {
+      "key": "demo_account_id",
+      "value": "",
+      "description": "La administra el flujo automático de prueba."
+    },
+    {
+      "key": "demo_charge_id",
+      "value": "",
+      "description": "La administra el flujo automático de prueba."
+    },
+    {
+      "key": "demo_return_id",
+      "value": "",
+      "description": "La administra el flujo automático de prueba."
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.variables.set(\"access_token\", pm.collectionVariables.get(\"access_token\") || \"\");"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Salud",
+      "item": [
+        {
+          "name": "Verificar que la API está activa",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Devuelve HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code !== 200) {",
+                  "    pm.execution.setNextRequest(null);",
+                  "}",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test(\"status es ok\", function () {",
+                  "        pm.expect(pm.response.json()[\"status\"]).to.equal(\"ok\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health/live",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "health",
+                "live"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Verificar conexión con MariaDB",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Devuelve HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code !== 200) {",
+                  "    pm.execution.setNextRequest(null);",
+                  "}",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test(\"status es ok\", function () {",
+                  "        pm.expect(pm.response.json()[\"status\"]).to.equal(\"ok\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health/ready",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "health",
+                "ready"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Autenticación",
+      "item": [
+        {
+          "name": "Iniciar sesión",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset(\"access_token\");",
+                  "const username = pm.variables.get(\"username\");",
+                  "const password = pm.variables.get(\"password\");",
+                  "pm.variables.set(\"login_json\", JSON.stringify({ username, password }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Devuelve HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code !== 200) {",
+                  "    pm.execution.setNextRequest(null);",
+                  "}",
+                  "if (pm.response.code === 200) {",
+                  "    const token = pm.response.json().access_token;",
+                  "    pm.test(\"La respuesta contiene un token\", function () {",
+                  "        pm.expect(token).to.be.a(\"string\").and.not.empty;",
+                  "    });",
+                  "    if (typeof token === \"string\" && token.length > 0) {",
+                  "        pm.collectionVariables.set(\"access_token\", token);",
+                  "    } else {",
+                  "        pm.execution.setNextRequest(null);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Guarda access_token para autorizar las demás peticiones.",
+            "body": {
+              "mode": "raw",
+              "raw": "{{login_json}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Consultar la sesión",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Devuelve HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code !== 200) {",
+                  "    pm.execution.setNextRequest(null);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Cerrar sesión",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Devuelve HTTP 204\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});",
+                  "if (pm.response.code !== 204) {",
+                  "    pm.execution.setNextRequest(null);",
+                  "}",
+                  "if (pm.response.code === 204) {",
+                  "    pm.collectionVariables.unset(\"access_token\");",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/logout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Clientes",
+      "item": [
+        {
+          "name": "Crear cliente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Devuelve HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/clients",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "clients"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"first_name\": \"Postman\",\n  \"last_name\": \"Prueba {{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Listar clientes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Devuelve HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/clients?limit=10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "clients"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "10"
+                },
+                {
+                  "key": "before_id",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Pega aquí next_before_id para pedir la página siguiente."
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Consultar cliente por ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Devuelve HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/clients/:client_id",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "clients",
+                ":client_id"
+              ],
+              "variable": [
+                {
+                  "key": "client_id",
+                  "value": "",
+                  "description": "ID del cliente. Lo encuentras en Listar clientes."
+                }
+              ]
+            },
+            "description": "Completa el ID en Params → Path Variables. ID del cliente. Lo encuentras en Listar clientes."
+          },
+          "response": []
+        },
+        {
+          "name": "Editar cliente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Devuelve HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/clients/:client_id",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "clients",
+                ":client_id"
+              ],
+              "variable": [
+                {
+                  "key": "client_id",
+                  "value": "",
+                  "description": "ID del cliente. Lo encuentras en Listar clientes."
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"+51 555 0100\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Completa el ID en Params → Path Variables. ID del cliente. Lo encuentras en Listar clientes."
+          },
+          "response": []
+        },
+        {
+          "name": "Eliminar cliente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Devuelve HTTP 204\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/clients/:client_id",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "clients",
+                ":client_id"
+              ],
+              "variable": [
+                {
+                  "key": "client_id",
+                  "value": "",
+                  "description": "ID del cliente. Lo encuentras en Listar clientes."
+                }
+              ]
+            },
+            "description": "Completa el ID en Params → Path Variables. ID del cliente. Lo encuentras en Listar clientes. Send elimina el registro indicado."
+          },
+          "response": []
+        },
+        {
+          "name": "Consultar saldo total del cliente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Devuelve HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/clients/:client_id/balance",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "clients",
+                ":client_id",
+                "balance"
+              ],
+              "variable": [
+                {
+                  "key": "client_id",
+                  "value": "",
+                  "description": "ID del cliente. Lo encuentras en Listar clientes."
+                }
+              ]
+            },
+            "description": "Completa el ID en Params → Path Variables. ID del cliente. Lo encuentras en Listar clientes."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Cuentas",
+      "item": [
+        {
+          "name": "Crear cuenta para un cliente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Devuelve HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/clients/:client_id/accounts",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "clients",
+                ":client_id",
+                "accounts"
+              ],
+              "variable": [
+                {
+                  "key": "client_id",
+                  "value": "",
+                  "description": "ID del cliente. Lo encuentras en Listar clientes."
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"initial_amount\": \"0.00\",\n  \"account_desc\": \"Cuenta de prueba Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Completa el ID en Params → Path Variables. ID del cliente. Lo encuentras en Listar clientes."
+          },
+          "response": []
+        },
+        {
+          "name": "Listar cuentas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Devuelve HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/accounts?limit=10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "10"
+                },
+                {
+                  "key": "before_id",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Pega aquí next_before_id para pedir la página siguiente."
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Listar cuentas del cliente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Devuelve HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/clients/:client_id/accounts?limit=10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "clients",
+                ":client_id",
+                "accounts"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "10"
+                },
+                {
+                  "key": "before_id",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Pega aquí next_before_id para pedir la página siguiente."
+                }
+              ],
+              "variable": [
+                {
+                  "key": "client_id",
+                  "value": "",
+                  "description": "ID del cliente. Lo encuentras en Listar clientes."
+                }
+              ]
+            },
+            "description": "Completa el ID en Params → Path Variables. ID del cliente. Lo encuentras en Listar clientes."
+          },
+          "response": []
+        },
+        {
+          "name": "Consultar cuenta y saldo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Devuelve HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/accounts/:account_id",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                ":account_id"
+              ],
+              "variable": [
+                {
+                  "key": "account_id",
+                  "value": "",
+                  "description": "ID de la cuenta. Lo encuentras en Listar cuentas."
+                }
+              ]
+            },
+            "description": "Completa el ID en Params → Path Variables. ID de la cuenta. Lo encuentras en Listar cuentas."
+          },
+          "response": []
+        },
+        {
+          "name": "Editar cuenta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Devuelve HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/accounts/:account_id",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                ":account_id"
+              ],
+              "variable": [
+                {
+                  "key": "account_id",
+                  "value": "",
+                  "description": "ID de la cuenta. Lo encuentras en Listar cuentas."
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"account_desc\": \"Encargos de prueba\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Completa el ID en Params → Path Variables. ID de la cuenta. Lo encuentras en Listar cuentas."
+          },
+          "response": []
+        },
+        {
+          "name": "Eliminar cuenta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Devuelve HTTP 204\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/accounts/:account_id",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                ":account_id"
+              ],
+              "variable": [
+                {
+                  "key": "account_id",
+                  "value": "",
+                  "description": "ID de la cuenta. Lo encuentras en Listar cuentas."
+                }
+              ]
+            },
+            "description": "Completa el ID en Params → Path Variables. ID de la cuenta. Lo encuentras en Listar cuentas. Send elimina el registro indicado."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Movimientos",
+      "item": [
+        {
+          "name": "Registrar encargo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Devuelve HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/accounts/:account_id/inputs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                ":account_id",
+                "inputs"
+              ],
+              "variable": [
+                {
+                  "key": "account_id",
+                  "value": "",
+                  "description": "ID de la cuenta. Lo encuentras en Listar cuentas."
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"input_amount\": \"-100.00\",\n  \"input_desc\": \"Dinero recibido\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Completa el ID en Params → Path Variables. ID de la cuenta. Lo encuentras en Listar cuentas."
+          },
+          "response": []
+        },
+        {
+          "name": "Registrar devolución",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Devuelve HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/accounts/:account_id/inputs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                ":account_id",
+                "inputs"
+              ],
+              "variable": [
+                {
+                  "key": "account_id",
+                  "value": "",
+                  "description": "ID de la cuenta. Lo encuentras en Listar cuentas."
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"input_amount\": \"25.00\",\n  \"input_desc\": \"Devolución parcial\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Completa el ID en Params → Path Variables. ID de la cuenta. Lo encuentras en Listar cuentas."
+          },
+          "response": []
+        },
+        {
+          "name": "Listar movimientos de la cuenta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Devuelve HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/accounts/:account_id/inputs?limit=10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                ":account_id",
+                "inputs"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "10"
+                },
+                {
+                  "key": "before_id",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Pega aquí next_before_id para pedir la página siguiente."
+                }
+              ],
+              "variable": [
+                {
+                  "key": "account_id",
+                  "value": "",
+                  "description": "ID de la cuenta. Lo encuentras en Listar cuentas."
+                }
+              ]
+            },
+            "description": "Completa el ID en Params → Path Variables. ID de la cuenta. Lo encuentras en Listar cuentas."
+          },
+          "response": []
+        },
+        {
+          "name": "Listar movimientos del cliente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Devuelve HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/clients/:client_id/inputs?limit=10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "clients",
+                ":client_id",
+                "inputs"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "10"
+                },
+                {
+                  "key": "before_id",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Pega aquí next_before_id para pedir la página siguiente."
+                }
+              ],
+              "variable": [
+                {
+                  "key": "client_id",
+                  "value": "",
+                  "description": "ID del cliente. Lo encuentras en Listar clientes."
+                }
+              ]
+            },
+            "description": "Completa el ID en Params → Path Variables. ID del cliente. Lo encuentras en Listar clientes."
+          },
+          "response": []
+        },
+        {
+          "name": "Consultar movimiento",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Devuelve HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/inputs/:input_id",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "inputs",
+                ":input_id"
+              ],
+              "variable": [
+                {
+                  "key": "input_id",
+                  "value": "",
+                  "description": "ID del movimiento. Lo encuentras en Listar movimientos."
+                }
+              ]
+            },
+            "description": "Completa el ID en Params → Path Variables. ID del movimiento. Lo encuentras en Listar movimientos."
+          },
+          "response": []
+        },
+        {
+          "name": "Editar movimiento",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Devuelve HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/inputs/:input_id",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "inputs",
+                ":input_id"
+              ],
+              "variable": [
+                {
+                  "key": "input_id",
+                  "value": "",
+                  "description": "ID del movimiento. Lo encuentras en Listar movimientos."
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"input_amount\": \"30.00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Completa el ID en Params → Path Variables. ID del movimiento. Lo encuentras en Listar movimientos."
+          },
+          "response": []
+        },
+        {
+          "name": "Eliminar movimiento",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Devuelve HTTP 204\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/inputs/:input_id",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "inputs",
+                ":input_id"
+              ],
+              "variable": [
+                {
+                  "key": "input_id",
+                  "value": "",
+                  "description": "ID del movimiento. Lo encuentras en Listar movimientos."
+                }
+              ]
+            },
+            "description": "Completa el ID en Params → Path Variables. ID del movimiento. Lo encuentras en Listar movimientos. Send elimina el registro indicado."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Flujo automático de prueba",
+      "description": "Ejecuta solo esta carpeta en Collection Runner. Crea un cliente, una cuenta y dos movimientos, comprueba las rutas, limpia los datos creados y cierra la sesión.",
+      "item": [
+        {
+          "name": "01 Salud",
+          "item": [
+            {
+              "name": "Verificar que la API está activa",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Devuelve HTTP 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "if (pm.response.code !== 200) {",
+                      "    pm.execution.setNextRequest(null);",
+                      "}",
+                      "if (pm.response.code === 200) {",
+                      "    pm.test(\"status es ok\", function () {",
+                      "        pm.expect(pm.response.json()[\"status\"]).to.equal(\"ok\");",
+                      "    });",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/health/live",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "health",
+                    "live"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Verificar conexión con MariaDB",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Devuelve HTTP 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "if (pm.response.code !== 200) {",
+                      "    pm.execution.setNextRequest(null);",
+                      "}",
+                      "if (pm.response.code === 200) {",
+                      "    pm.test(\"status es ok\", function () {",
+                      "        pm.expect(pm.response.json()[\"status\"]).to.equal(\"ok\");",
+                      "    });",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/health/ready",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "health",
+                    "ready"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "02 Autenticación",
+          "item": [
+            {
+              "name": "Iniciar sesión",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.unset(\"access_token\");",
+                      "const username = pm.variables.get(\"username\");",
+                      "const password = pm.variables.get(\"password\");",
+                      "pm.variables.set(\"login_json\", JSON.stringify({ username, password }));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Devuelve HTTP 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "if (pm.response.code !== 200) {",
+                      "    pm.execution.setNextRequest(null);",
+                      "}",
+                      "if (pm.response.code === 200) {",
+                      "    const token = pm.response.json().access_token;",
+                      "    pm.test(\"La respuesta contiene un token\", function () {",
+                      "        pm.expect(token).to.be.a(\"string\").and.not.empty;",
+                      "    });",
+                      "    if (typeof token === \"string\" && token.length > 0) {",
+                      "        pm.collectionVariables.set(\"access_token\", token);",
+                      "    } else {",
+                      "        pm.execution.setNextRequest(null);",
+                      "    }",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/auth/login",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Guarda access_token para autorizar las demás peticiones.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{login_json}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Consultar la sesión",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Devuelve HTTP 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "if (pm.response.code !== 200) {",
+                      "    pm.execution.setNextRequest(null);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/auth/me",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "me"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "03 Clientes",
+          "item": [
+            {
+              "name": "Crear cliente de prueba",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Devuelve HTTP 201\", function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "if (pm.response.code !== 201) {",
+                      "    pm.execution.setNextRequest(null);",
+                      "}",
+                      "if (pm.response.code === 201) {",
+                      "    const data = pm.response.json();",
+                      "    const validId = typeof data.id === \"string\" ? /^[1-9][0-9]*$/.test(data.id) : Number.isSafeInteger(data.id) && data.id > 0;",
+                      "    pm.test(\"La API devolvió un ID válido\", function () {",
+                      "        pm.expect(validId).to.equal(true);",
+                      "    });",
+                      "    if (validId) {",
+                      "        pm.collectionVariables.set(\"demo_client_id\", String(data.id));",
+                      "        pm.collectionVariables.set(\"demo_origin\", pm.variables.get(\"base_url\"));",
+                      "        pm.collectionVariables.unset(\"demo_account_id\");",
+                      "        pm.collectionVariables.unset(\"demo_charge_id\");",
+                      "        pm.collectionVariables.unset(\"demo_return_id\");",
+                      "    } else {",
+                      "        pm.execution.setNextRequest(null);",
+                      "    }",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/clients",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "clients"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"first_name\": \"Postman\",\n  \"last_name\": \"Prueba {{$guid}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Listar clientes",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Devuelve HTTP 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "if (pm.response.code !== 200) {",
+                      "    pm.execution.setNextRequest(null);",
+                      "}",
+                      "if (pm.response.code === 200) {",
+                      "    pm.test(\"La respuesta tiene una lista paginada\", function () {",
+                      "        const data = pm.response.json();",
+                      "        pm.expect(data.items).to.be.an(\"array\");",
+                      "        pm.expect(data).to.have.property(\"next_before_id\");",
+                      "    });",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/clients?limit=10",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "clients"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    },
+                    {
+                      "key": "before_id",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Pega aquí next_before_id para pedir la página siguiente."
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Consultar cliente de prueba",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expectedOrigin = pm.collectionVariables.get(\"demo_origin\");",
+                      "const currentOrigin = pm.variables.get(\"base_url\");",
+                      "const keys = [\"demo_client_id\"];",
+                      "const ids = keys.map(key => String(pm.collectionVariables.get(key) || \"\"));",
+                      "if (!expectedOrigin || expectedOrigin !== currentOrigin || ids.some(id => !/^[1-9][0-9]*$/.test(id))) {",
+                      "    keys.forEach(key => pm.variables.set(key, \"0\"));",
+                      "    console.warn(\"Crea primero los registros de prueba en esta URL base.\");",
+                      "    if (pm.execution && typeof pm.execution.skipRequest === \"function\") pm.execution.skipRequest();",
+                      "    throw new Error(\"Faltan los datos de prueba capturados para esta URL base.\");",
+                      "}",
+                      "keys.forEach((key, index) => pm.variables.set(key, ids[index]));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Devuelve HTTP 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "if (pm.response.code !== 200) {",
+                      "    pm.execution.setNextRequest(null);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/clients/{{demo_client_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "clients",
+                    "{{demo_client_id}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Editar cliente de prueba",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expectedOrigin = pm.collectionVariables.get(\"demo_origin\");",
+                      "const currentOrigin = pm.variables.get(\"base_url\");",
+                      "const keys = [\"demo_client_id\"];",
+                      "const ids = keys.map(key => String(pm.collectionVariables.get(key) || \"\"));",
+                      "if (!expectedOrigin || expectedOrigin !== currentOrigin || ids.some(id => !/^[1-9][0-9]*$/.test(id))) {",
+                      "    keys.forEach(key => pm.variables.set(key, \"0\"));",
+                      "    console.warn(\"Crea primero los registros de prueba en esta URL base.\");",
+                      "    if (pm.execution && typeof pm.execution.skipRequest === \"function\") pm.execution.skipRequest();",
+                      "    throw new Error(\"Faltan los datos de prueba capturados para esta URL base.\");",
+                      "}",
+                      "keys.forEach((key, index) => pm.variables.set(key, ids[index]));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Devuelve HTTP 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "if (pm.response.code !== 200) {",
+                      "    pm.execution.setNextRequest(null);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/clients/{{demo_client_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "clients",
+                    "{{demo_client_id}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"phone\": \"+51 555 0100\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "04 Cuentas",
+          "item": [
+            {
+              "name": "Crear cuenta de prueba",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expectedOrigin = pm.collectionVariables.get(\"demo_origin\");",
+                      "const currentOrigin = pm.variables.get(\"base_url\");",
+                      "const keys = [\"demo_client_id\"];",
+                      "const ids = keys.map(key => String(pm.collectionVariables.get(key) || \"\"));",
+                      "if (!expectedOrigin || expectedOrigin !== currentOrigin || ids.some(id => !/^[1-9][0-9]*$/.test(id))) {",
+                      "    keys.forEach(key => pm.variables.set(key, \"0\"));",
+                      "    console.warn(\"Crea primero los registros de prueba en esta URL base.\");",
+                      "    if (pm.execution && typeof pm.execution.skipRequest === \"function\") pm.execution.skipRequest();",
+                      "    throw new Error(\"Faltan los datos de prueba capturados para esta URL base.\");",
+                      "}",
+                      "keys.forEach((key, index) => pm.variables.set(key, ids[index]));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Devuelve HTTP 201\", function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "if (pm.response.code !== 201) {",
+                      "    pm.execution.setNextRequest(null);",
+                      "}",
+                      "if (pm.response.code === 201) {",
+                      "    const data = pm.response.json();",
+                      "    const validId = typeof data.id === \"string\" ? /^[1-9][0-9]*$/.test(data.id) : Number.isSafeInteger(data.id) && data.id > 0;",
+                      "    pm.test(\"La API devolvió un ID válido\", function () {",
+                      "        pm.expect(validId).to.equal(true);",
+                      "    });",
+                      "    if (validId) {",
+                      "        pm.collectionVariables.set(\"demo_account_id\", String(data.id));",
+                      "        pm.collectionVariables.unset(\"demo_charge_id\");",
+                      "        pm.collectionVariables.unset(\"demo_return_id\");",
+                      "    } else {",
+                      "        pm.execution.setNextRequest(null);",
+                      "    }",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/clients/{{demo_client_id}}/accounts",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "clients",
+                    "{{demo_client_id}}",
+                    "accounts"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"initial_amount\": \"0.00\",\n  \"account_desc\": \"Cuenta de prueba Postman\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Listar cuentas",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Devuelve HTTP 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "if (pm.response.code !== 200) {",
+                      "    pm.execution.setNextRequest(null);",
+                      "}",
+                      "if (pm.response.code === 200) {",
+                      "    pm.test(\"La respuesta tiene una lista paginada\", function () {",
+                      "        const data = pm.response.json();",
+                      "        pm.expect(data.items).to.be.an(\"array\");",
+                      "        pm.expect(data).to.have.property(\"next_before_id\");",
+                      "    });",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/accounts?limit=10",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    },
+                    {
+                      "key": "before_id",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Pega aquí next_before_id para pedir la página siguiente."
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Listar cuentas del cliente",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expectedOrigin = pm.collectionVariables.get(\"demo_origin\");",
+                      "const currentOrigin = pm.variables.get(\"base_url\");",
+                      "const keys = [\"demo_client_id\"];",
+                      "const ids = keys.map(key => String(pm.collectionVariables.get(key) || \"\"));",
+                      "if (!expectedOrigin || expectedOrigin !== currentOrigin || ids.some(id => !/^[1-9][0-9]*$/.test(id))) {",
+                      "    keys.forEach(key => pm.variables.set(key, \"0\"));",
+                      "    console.warn(\"Crea primero los registros de prueba en esta URL base.\");",
+                      "    if (pm.execution && typeof pm.execution.skipRequest === \"function\") pm.execution.skipRequest();",
+                      "    throw new Error(\"Faltan los datos de prueba capturados para esta URL base.\");",
+                      "}",
+                      "keys.forEach((key, index) => pm.variables.set(key, ids[index]));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Devuelve HTTP 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "if (pm.response.code !== 200) {",
+                      "    pm.execution.setNextRequest(null);",
+                      "}",
+                      "if (pm.response.code === 200) {",
+                      "    pm.test(\"La respuesta tiene una lista paginada\", function () {",
+                      "        const data = pm.response.json();",
+                      "        pm.expect(data.items).to.be.an(\"array\");",
+                      "        pm.expect(data).to.have.property(\"next_before_id\");",
+                      "    });",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/clients/{{demo_client_id}}/accounts?limit=10",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "clients",
+                    "{{demo_client_id}}",
+                    "accounts"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    },
+                    {
+                      "key": "before_id",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Pega aquí next_before_id para pedir la página siguiente."
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Consultar cuenta y saldo",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expectedOrigin = pm.collectionVariables.get(\"demo_origin\");",
+                      "const currentOrigin = pm.variables.get(\"base_url\");",
+                      "const keys = [\"demo_account_id\"];",
+                      "const ids = keys.map(key => String(pm.collectionVariables.get(key) || \"\"));",
+                      "if (!expectedOrigin || expectedOrigin !== currentOrigin || ids.some(id => !/^[1-9][0-9]*$/.test(id))) {",
+                      "    keys.forEach(key => pm.variables.set(key, \"0\"));",
+                      "    console.warn(\"Crea primero los registros de prueba en esta URL base.\");",
+                      "    if (pm.execution && typeof pm.execution.skipRequest === \"function\") pm.execution.skipRequest();",
+                      "    throw new Error(\"Faltan los datos de prueba capturados para esta URL base.\");",
+                      "}",
+                      "keys.forEach((key, index) => pm.variables.set(key, ids[index]));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Devuelve HTTP 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "if (pm.response.code !== 200) {",
+                      "    pm.execution.setNextRequest(null);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/accounts/{{demo_account_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "{{demo_account_id}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Editar cuenta de prueba",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expectedOrigin = pm.collectionVariables.get(\"demo_origin\");",
+                      "const currentOrigin = pm.variables.get(\"base_url\");",
+                      "const keys = [\"demo_account_id\"];",
+                      "const ids = keys.map(key => String(pm.collectionVariables.get(key) || \"\"));",
+                      "if (!expectedOrigin || expectedOrigin !== currentOrigin || ids.some(id => !/^[1-9][0-9]*$/.test(id))) {",
+                      "    keys.forEach(key => pm.variables.set(key, \"0\"));",
+                      "    console.warn(\"Crea primero los registros de prueba en esta URL base.\");",
+                      "    if (pm.execution && typeof pm.execution.skipRequest === \"function\") pm.execution.skipRequest();",
+                      "    throw new Error(\"Faltan los datos de prueba capturados para esta URL base.\");",
+                      "}",
+                      "keys.forEach((key, index) => pm.variables.set(key, ids[index]));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Devuelve HTTP 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "if (pm.response.code !== 200) {",
+                      "    pm.execution.setNextRequest(null);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/accounts/{{demo_account_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "{{demo_account_id}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"account_desc\": \"Encargos de prueba\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "05 Movimientos y saldo",
+          "item": [
+            {
+              "name": "Registrar encargo de -100.00",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expectedOrigin = pm.collectionVariables.get(\"demo_origin\");",
+                      "const currentOrigin = pm.variables.get(\"base_url\");",
+                      "const keys = [\"demo_account_id\"];",
+                      "const ids = keys.map(key => String(pm.collectionVariables.get(key) || \"\"));",
+                      "if (!expectedOrigin || expectedOrigin !== currentOrigin || ids.some(id => !/^[1-9][0-9]*$/.test(id))) {",
+                      "    keys.forEach(key => pm.variables.set(key, \"0\"));",
+                      "    console.warn(\"Crea primero los registros de prueba en esta URL base.\");",
+                      "    if (pm.execution && typeof pm.execution.skipRequest === \"function\") pm.execution.skipRequest();",
+                      "    throw new Error(\"Faltan los datos de prueba capturados para esta URL base.\");",
+                      "}",
+                      "keys.forEach((key, index) => pm.variables.set(key, ids[index]));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Devuelve HTTP 201\", function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "if (pm.response.code !== 201) {",
+                      "    pm.execution.setNextRequest(null);",
+                      "}",
+                      "if (pm.response.code === 201) {",
+                      "    const data = pm.response.json();",
+                      "    const validId = typeof data.id === \"string\" ? /^[1-9][0-9]*$/.test(data.id) : Number.isSafeInteger(data.id) && data.id > 0;",
+                      "    pm.test(\"La API devolvió un ID válido\", function () {",
+                      "        pm.expect(validId).to.equal(true);",
+                      "    });",
+                      "    if (validId) {",
+                      "        pm.collectionVariables.set(\"demo_charge_id\", String(data.id));",
+                      "    } else {",
+                      "        pm.execution.setNextRequest(null);",
+                      "    }",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/accounts/{{demo_account_id}}/inputs",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "{{demo_account_id}}",
+                    "inputs"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"input_amount\": \"-100.00\",\n  \"input_desc\": \"Dinero recibido\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Registrar devolución de 25.00",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expectedOrigin = pm.collectionVariables.get(\"demo_origin\");",
+                      "const currentOrigin = pm.variables.get(\"base_url\");",
+                      "const keys = [\"demo_account_id\"];",
+                      "const ids = keys.map(key => String(pm.collectionVariables.get(key) || \"\"));",
+                      "if (!expectedOrigin || expectedOrigin !== currentOrigin || ids.some(id => !/^[1-9][0-9]*$/.test(id))) {",
+                      "    keys.forEach(key => pm.variables.set(key, \"0\"));",
+                      "    console.warn(\"Crea primero los registros de prueba en esta URL base.\");",
+                      "    if (pm.execution && typeof pm.execution.skipRequest === \"function\") pm.execution.skipRequest();",
+                      "    throw new Error(\"Faltan los datos de prueba capturados para esta URL base.\");",
+                      "}",
+                      "keys.forEach((key, index) => pm.variables.set(key, ids[index]));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Devuelve HTTP 201\", function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "if (pm.response.code !== 201) {",
+                      "    pm.execution.setNextRequest(null);",
+                      "}",
+                      "if (pm.response.code === 201) {",
+                      "    const data = pm.response.json();",
+                      "    const validId = typeof data.id === \"string\" ? /^[1-9][0-9]*$/.test(data.id) : Number.isSafeInteger(data.id) && data.id > 0;",
+                      "    pm.test(\"La API devolvió un ID válido\", function () {",
+                      "        pm.expect(validId).to.equal(true);",
+                      "    });",
+                      "    if (validId) {",
+                      "        pm.collectionVariables.set(\"demo_return_id\", String(data.id));",
+                      "    } else {",
+                      "        pm.execution.setNextRequest(null);",
+                      "    }",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/accounts/{{demo_account_id}}/inputs",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "{{demo_account_id}}",
+                    "inputs"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"input_amount\": \"25.00\",\n  \"input_desc\": \"Devolución parcial\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Listar movimientos de la cuenta",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expectedOrigin = pm.collectionVariables.get(\"demo_origin\");",
+                      "const currentOrigin = pm.variables.get(\"base_url\");",
+                      "const keys = [\"demo_account_id\"];",
+                      "const ids = keys.map(key => String(pm.collectionVariables.get(key) || \"\"));",
+                      "if (!expectedOrigin || expectedOrigin !== currentOrigin || ids.some(id => !/^[1-9][0-9]*$/.test(id))) {",
+                      "    keys.forEach(key => pm.variables.set(key, \"0\"));",
+                      "    console.warn(\"Crea primero los registros de prueba en esta URL base.\");",
+                      "    if (pm.execution && typeof pm.execution.skipRequest === \"function\") pm.execution.skipRequest();",
+                      "    throw new Error(\"Faltan los datos de prueba capturados para esta URL base.\");",
+                      "}",
+                      "keys.forEach((key, index) => pm.variables.set(key, ids[index]));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Devuelve HTTP 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "if (pm.response.code !== 200) {",
+                      "    pm.execution.setNextRequest(null);",
+                      "}",
+                      "if (pm.response.code === 200) {",
+                      "    pm.test(\"La respuesta tiene una lista paginada\", function () {",
+                      "        const data = pm.response.json();",
+                      "        pm.expect(data.items).to.be.an(\"array\");",
+                      "        pm.expect(data).to.have.property(\"next_before_id\");",
+                      "    });",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/accounts/{{demo_account_id}}/inputs?limit=10",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "{{demo_account_id}}",
+                    "inputs"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    },
+                    {
+                      "key": "before_id",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Pega aquí next_before_id para pedir la página siguiente."
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Listar movimientos del cliente",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expectedOrigin = pm.collectionVariables.get(\"demo_origin\");",
+                      "const currentOrigin = pm.variables.get(\"base_url\");",
+                      "const keys = [\"demo_client_id\"];",
+                      "const ids = keys.map(key => String(pm.collectionVariables.get(key) || \"\"));",
+                      "if (!expectedOrigin || expectedOrigin !== currentOrigin || ids.some(id => !/^[1-9][0-9]*$/.test(id))) {",
+                      "    keys.forEach(key => pm.variables.set(key, \"0\"));",
+                      "    console.warn(\"Crea primero los registros de prueba en esta URL base.\");",
+                      "    if (pm.execution && typeof pm.execution.skipRequest === \"function\") pm.execution.skipRequest();",
+                      "    throw new Error(\"Faltan los datos de prueba capturados para esta URL base.\");",
+                      "}",
+                      "keys.forEach((key, index) => pm.variables.set(key, ids[index]));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Devuelve HTTP 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "if (pm.response.code !== 200) {",
+                      "    pm.execution.setNextRequest(null);",
+                      "}",
+                      "if (pm.response.code === 200) {",
+                      "    pm.test(\"La respuesta tiene una lista paginada\", function () {",
+                      "        const data = pm.response.json();",
+                      "        pm.expect(data.items).to.be.an(\"array\");",
+                      "        pm.expect(data).to.have.property(\"next_before_id\");",
+                      "    });",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/clients/{{demo_client_id}}/inputs?limit=10",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "clients",
+                    "{{demo_client_id}}",
+                    "inputs"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    },
+                    {
+                      "key": "before_id",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Pega aquí next_before_id para pedir la página siguiente."
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Consultar el encargo",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expectedOrigin = pm.collectionVariables.get(\"demo_origin\");",
+                      "const currentOrigin = pm.variables.get(\"base_url\");",
+                      "const keys = [\"demo_charge_id\"];",
+                      "const ids = keys.map(key => String(pm.collectionVariables.get(key) || \"\"));",
+                      "if (!expectedOrigin || expectedOrigin !== currentOrigin || ids.some(id => !/^[1-9][0-9]*$/.test(id))) {",
+                      "    keys.forEach(key => pm.variables.set(key, \"0\"));",
+                      "    console.warn(\"Crea primero los registros de prueba en esta URL base.\");",
+                      "    if (pm.execution && typeof pm.execution.skipRequest === \"function\") pm.execution.skipRequest();",
+                      "    throw new Error(\"Faltan los datos de prueba capturados para esta URL base.\");",
+                      "}",
+                      "keys.forEach((key, index) => pm.variables.set(key, ids[index]));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Devuelve HTTP 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "if (pm.response.code !== 200) {",
+                      "    pm.execution.setNextRequest(null);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/inputs/{{demo_charge_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "inputs",
+                    "{{demo_charge_id}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Corregir la devolución a 30.00",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expectedOrigin = pm.collectionVariables.get(\"demo_origin\");",
+                      "const currentOrigin = pm.variables.get(\"base_url\");",
+                      "const keys = [\"demo_return_id\"];",
+                      "const ids = keys.map(key => String(pm.collectionVariables.get(key) || \"\"));",
+                      "if (!expectedOrigin || expectedOrigin !== currentOrigin || ids.some(id => !/^[1-9][0-9]*$/.test(id))) {",
+                      "    keys.forEach(key => pm.variables.set(key, \"0\"));",
+                      "    console.warn(\"Crea primero los registros de prueba en esta URL base.\");",
+                      "    if (pm.execution && typeof pm.execution.skipRequest === \"function\") pm.execution.skipRequest();",
+                      "    throw new Error(\"Faltan los datos de prueba capturados para esta URL base.\");",
+                      "}",
+                      "keys.forEach((key, index) => pm.variables.set(key, ids[index]));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Devuelve HTTP 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "if (pm.response.code !== 200) {",
+                      "    pm.execution.setNextRequest(null);",
+                      "}",
+                      "if (pm.response.code === 200) {",
+                      "    pm.test(\"input_amount es 30.00\", function () {",
+                      "        pm.expect(pm.response.json()[\"input_amount\"]).to.equal(\"30.00\");",
+                      "    });",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/inputs/{{demo_return_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "inputs",
+                    "{{demo_return_id}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"input_amount\": \"30.00\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Consultar saldo total del cliente",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expectedOrigin = pm.collectionVariables.get(\"demo_origin\");",
+                      "const currentOrigin = pm.variables.get(\"base_url\");",
+                      "const keys = [\"demo_client_id\"];",
+                      "const ids = keys.map(key => String(pm.collectionVariables.get(key) || \"\"));",
+                      "if (!expectedOrigin || expectedOrigin !== currentOrigin || ids.some(id => !/^[1-9][0-9]*$/.test(id))) {",
+                      "    keys.forEach(key => pm.variables.set(key, \"0\"));",
+                      "    console.warn(\"Crea primero los registros de prueba en esta URL base.\");",
+                      "    if (pm.execution && typeof pm.execution.skipRequest === \"function\") pm.execution.skipRequest();",
+                      "    throw new Error(\"Faltan los datos de prueba capturados para esta URL base.\");",
+                      "}",
+                      "keys.forEach((key, index) => pm.variables.set(key, ids[index]));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Devuelve HTTP 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "if (pm.response.code !== 200) {",
+                      "    pm.execution.setNextRequest(null);",
+                      "}",
+                      "if (pm.response.code === 200) {",
+                      "    pm.test(\"El saldo tiene dos decimales\", function () {",
+                      "        pm.expect(pm.response.json().balance).to.match(/^-?\\d+\\.\\d{2}$/);",
+                      "    });",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/clients/{{demo_client_id}}/balance",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "clients",
+                    "{{demo_client_id}}",
+                    "balance"
+                  ]
+                },
+                "description": "El flujo de ejemplo deja un saldo de -70.00 antes de la limpieza."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "06 Limpieza",
+          "description": "Ejecuta en orden para borrar los registros que creó el flujo.",
+          "item": [
+            {
+              "name": "Eliminar el encargo de prueba",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expectedOrigin = pm.collectionVariables.get(\"demo_origin\");",
+                      "const currentOrigin = pm.variables.get(\"base_url\");",
+                      "const keys = [\"demo_charge_id\"];",
+                      "const ids = keys.map(key => String(pm.collectionVariables.get(key) || \"\"));",
+                      "if (!expectedOrigin || expectedOrigin !== currentOrigin || ids.some(id => !/^[1-9][0-9]*$/.test(id))) {",
+                      "    keys.forEach(key => pm.variables.set(key, \"0\"));",
+                      "    console.warn(\"Crea primero los registros de prueba en esta URL base.\");",
+                      "    if (pm.execution && typeof pm.execution.skipRequest === \"function\") pm.execution.skipRequest();",
+                      "    throw new Error(\"Faltan los datos de prueba capturados para esta URL base.\");",
+                      "}",
+                      "keys.forEach((key, index) => pm.variables.set(key, ids[index]));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Devuelve HTTP 204\", function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});",
+                      "if (pm.response.code !== 204) {",
+                      "    pm.execution.setNextRequest(null);",
+                      "}",
+                      "if (pm.response.code === 204) {",
+                      "    pm.collectionVariables.unset(\"demo_charge_id\");",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/inputs/{{demo_charge_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "inputs",
+                    "{{demo_charge_id}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Eliminar la devolución de prueba",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expectedOrigin = pm.collectionVariables.get(\"demo_origin\");",
+                      "const currentOrigin = pm.variables.get(\"base_url\");",
+                      "const keys = [\"demo_return_id\"];",
+                      "const ids = keys.map(key => String(pm.collectionVariables.get(key) || \"\"));",
+                      "if (!expectedOrigin || expectedOrigin !== currentOrigin || ids.some(id => !/^[1-9][0-9]*$/.test(id))) {",
+                      "    keys.forEach(key => pm.variables.set(key, \"0\"));",
+                      "    console.warn(\"Crea primero los registros de prueba en esta URL base.\");",
+                      "    if (pm.execution && typeof pm.execution.skipRequest === \"function\") pm.execution.skipRequest();",
+                      "    throw new Error(\"Faltan los datos de prueba capturados para esta URL base.\");",
+                      "}",
+                      "keys.forEach((key, index) => pm.variables.set(key, ids[index]));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Devuelve HTTP 204\", function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});",
+                      "if (pm.response.code !== 204) {",
+                      "    pm.execution.setNextRequest(null);",
+                      "}",
+                      "if (pm.response.code === 204) {",
+                      "    pm.collectionVariables.unset(\"demo_return_id\");",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/inputs/{{demo_return_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "inputs",
+                    "{{demo_return_id}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Eliminar la cuenta de prueba",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expectedOrigin = pm.collectionVariables.get(\"demo_origin\");",
+                      "const currentOrigin = pm.variables.get(\"base_url\");",
+                      "const keys = [\"demo_account_id\"];",
+                      "const ids = keys.map(key => String(pm.collectionVariables.get(key) || \"\"));",
+                      "if (!expectedOrigin || expectedOrigin !== currentOrigin || ids.some(id => !/^[1-9][0-9]*$/.test(id))) {",
+                      "    keys.forEach(key => pm.variables.set(key, \"0\"));",
+                      "    console.warn(\"Crea primero los registros de prueba en esta URL base.\");",
+                      "    if (pm.execution && typeof pm.execution.skipRequest === \"function\") pm.execution.skipRequest();",
+                      "    throw new Error(\"Faltan los datos de prueba capturados para esta URL base.\");",
+                      "}",
+                      "keys.forEach((key, index) => pm.variables.set(key, ids[index]));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Devuelve HTTP 204\", function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});",
+                      "if (pm.response.code !== 204) {",
+                      "    pm.execution.setNextRequest(null);",
+                      "}",
+                      "if (pm.response.code === 204) {",
+                      "    pm.collectionVariables.unset(\"demo_account_id\");",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/accounts/{{demo_account_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "{{demo_account_id}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Eliminar el cliente de prueba",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expectedOrigin = pm.collectionVariables.get(\"demo_origin\");",
+                      "const currentOrigin = pm.variables.get(\"base_url\");",
+                      "const keys = [\"demo_client_id\"];",
+                      "const ids = keys.map(key => String(pm.collectionVariables.get(key) || \"\"));",
+                      "if (!expectedOrigin || expectedOrigin !== currentOrigin || ids.some(id => !/^[1-9][0-9]*$/.test(id))) {",
+                      "    keys.forEach(key => pm.variables.set(key, \"0\"));",
+                      "    console.warn(\"Crea primero los registros de prueba en esta URL base.\");",
+                      "    if (pm.execution && typeof pm.execution.skipRequest === \"function\") pm.execution.skipRequest();",
+                      "    throw new Error(\"Faltan los datos de prueba capturados para esta URL base.\");",
+                      "}",
+                      "keys.forEach((key, index) => pm.variables.set(key, ids[index]));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Devuelve HTTP 204\", function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});",
+                      "if (pm.response.code !== 204) {",
+                      "    pm.execution.setNextRequest(null);",
+                      "}",
+                      "if (pm.response.code === 204) {",
+                      "    pm.collectionVariables.unset(\"demo_client_id\");",
+                      "    pm.collectionVariables.unset(\"demo_origin\");",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/clients/{{demo_client_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "clients",
+                    "{{demo_client_id}}"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "07 Cierre de sesión",
+          "item": [
+            {
+              "name": "Cerrar sesión",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Devuelve HTTP 204\", function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});",
+                      "if (pm.response.code !== 204) {",
+                      "    pm.execution.setNextRequest(null);",
+                      "}",
+                      "if (pm.response.code === 204) {",
+                      "    pm.collectionVariables.unset(\"access_token\");",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/auth/logout",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "logout"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

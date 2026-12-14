@@ -31,6 +31,12 @@ Para otro cliente HTTP, envía el `access_token` en `Authorization: Bearer <toke
 
 ## Endpoints
 
+Importa la [colección de Postman](postman/Mis-Cuentas.postman_collection.json). En **Variables** completa `username` y `password` y ajusta `base_url` si usas otro puerto. Ejecuta **Iniciar sesión** para que Postman guarde el token.
+
+Para consultar un cliente existente, copia su `id` desde **Listar clientes** a **Params → Path Variables → client_id** en **Consultar cliente por ID**. Usa el mismo campo `client_id`, `account_id` o `input_id` que aparece en la URL de cada petición individual. Los campos empiezan vacíos. Las peticiones de borrado usan el ID que completes.
+
+Para probar el flujo completo con datos de ejemplo, selecciona solo **Flujo automático de prueba** en Collection Runner. Esa carpeta guarda los IDs de los registros que crea y los elimina al terminar.
+
 Las rutas de negocio usan el prefijo `/api/v1` y requieren una sesión del administrador local.
 
 | Método | Ruta | Operación |
