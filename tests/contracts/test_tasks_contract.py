@@ -7,7 +7,7 @@ PATH = "/api/v1/tasks"
 
 
 def test_task_openapi_keeps_consumer_operations() -> None:
-    app = create_app(Settings(_env_file=None, app_env="testing"))
+    app = create_app(Settings(_env_file=None, app_profile="tasks", app_env="testing"))
     openapi = app.openapi()
     for path, method, code in (
         (PATH, "post", "201"),

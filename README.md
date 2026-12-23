@@ -1,12 +1,14 @@
 # Mis Cuentas
 
-Backend REST para registrar el dinero que te encargan familiares y amigos. Un saldo negativo indica cuánto les debes y uno positivo indica cuánto te deben. La aplicación usa MariaDB 11.8 y un usuario administrador gestionado directamente por el backend. [Instalación y endpoints de Mis Cuentas](docs/MIS_CUENTAS.md)
+Backend REST para registrar el dinero que te encargan familiares y amigos. Un saldo negativo indica cuánto les debes y uno positivo indica cuánto te deben. La aplicación usa PostgreSQL con psycopg 3 y un usuario administrador gestionado directamente por el backend. [Instalación y endpoints de Mis Cuentas](docs/MIS_CUENTAS.md)
 
-## Base del proyecto
+El perfil predeterminado es `ledger`. Sigue la [guía de PostgreSQL local y Supabase](docs/SUPABASE_SETUP.md) para configurar las conexiones, crear el esquema privado y dar de alta al administrador. Si ya tienes un archivo `.env`, conserva una copia privada y sustituye manualmente la configuración antigua.
+
+## Plantilla con APP_PROFILE=tasks
 
 Base para APIs y servicios Python. Empieza con REST, PostgreSQL y seguridad OIDC. El código se organiza por funcionalidad en un monolito modular evolutivo. El módulo de tareas sirve de ejemplo de autorización, persistencia y pruebas. Usa otros transportes cuando el producto los necesite.
 
-## Inicio rápido del ejemplo PostgreSQL
+## Inicio rápido del ejemplo tasks
 
 Necesitas Docker con Compose y conocimientos básicos de HTTP y SQL. Para trabajar fuera del contenedor instala [uv](https://docs.astral.sh/uv/getting-started/installation/). Desde la raíz, el mismo comando funciona en PowerShell, Linux y macOS.
 

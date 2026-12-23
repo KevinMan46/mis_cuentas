@@ -13,7 +13,7 @@ from pydantic import (
     model_validator,
 )
 
-MAX_ID = 2**64 - 1
+MAX_ID = 2**63 - 1
 CENT = Decimal("0.01")
 Label = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=191)

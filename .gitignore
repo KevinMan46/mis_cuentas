@@ -19,3 +19,14 @@ security-artifacts/
 *.dump
 *.p12
 *.pfx
+
+!.env.mis-cuentas.supabase.example
+*.crt
+*.cer
+*.bak
+*.backup
+*.sql.gz
+backups/
+credentials*.json
+.pgpass
+pgpass.conf

@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from anyio import CapacityLimiter, to_thread
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -56,7 +56,9 @@ class LocalAuth:
 
     async def login(self, data: Login) -> LoginRead:
         async with self.transaction() as session:
-            admin = await session.get(Admin, ADMIN_ID, with_for_update=True)
+            # Serialize login and reset without granting UPDATE to the runtime role.
+            await session.execute(text("SELECT pg_advisory_xact_lock(74631, 1)"))
+            admin = await session.get(Admin, ADMIN_ID)
             matches = await to_thread.run_sync(
                 password_matches,
                 admin.password_hash if admin else self.dummy_hash,
@@ -119,7 +121,9 @@ class LocalAuth:
             PASSWORDS.hash, password, limiter=self.hash_slots
         )
         async with self.transaction() as session:
-            admin = await session.get(Admin, ADMIN_ID, with_for_update=True)
+            # Serialize login and reset without granting UPDATE to the runtime role.
+            await session.execute(text("SELECT pg_advisory_xact_lock(74631, 1)"))
+            admin = await session.get(Admin, ADMIN_ID)
             if admin is None:
                 if reset:
                     raise AppError(

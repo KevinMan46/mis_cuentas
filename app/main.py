@@ -44,12 +44,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if telemetry is not None:
                 await stack.enter_async_context(telemetry.lifecycle())
             app.state.runtime = await stack.enter_async_context(resources(settings))
-            if settings.uses_mariadb:
+            if settings.is_ledger:
                 from app.modules.ledger.auth import LocalAuth
 
                 state = app.state.runtime
                 state.http_tokens = LocalAuth(create_sessions(state.engine))
-            if not settings.uses_mariadb:
+            if not settings.is_ledger:
                 app.state.tasks = await stack.enter_async_context(
                     task_resources(app.state.runtime)
                 )
@@ -66,7 +66,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/openapi.json" if settings.docs_enabled else None,
     )
     app.include_router(health_router)
-    if settings.uses_mariadb:
+    if settings.is_ledger:
         from app.modules.ledger.auth_router import router as auth_router
 
         app.include_router(ledger_router, prefix="/api/v1")
@@ -87,7 +87,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         rate=settings.requests_per_minute,
         hsts=settings.app_env in {"staging", "production"},
         observe=telemetry.observe if telemetry else None,
-        login_route=LEDGER_LOGIN_ROUTE if settings.uses_mariadb else None,
+        login_route=LEDGER_LOGIN_ROUTE if settings.is_ledger else None,
     )
     if telemetry is not None:
         app.add_middleware(TraceMiddleware, telemetry=telemetry)

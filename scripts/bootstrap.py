@@ -14,6 +14,7 @@ ROOT_FILES = {
     ".editorconfig",
     ".env.example",
     ".env.mis-cuentas.example",
+    ".env.mis-cuentas.supabase.example",
     ".gitattributes",
     ".gitignore",
     ".gitleaks.toml",
@@ -74,10 +75,11 @@ def replace(file: Path, pattern: str, replacement: str) -> None:
 
 
 def without_example(root: Path, settings: argparse.Namespace) -> None:
+    replace(root / ".env.example", "^APP_PROFILE=tasks$", "APP_PROFILE=ledger")
     replace(root / "app/main.py", r"^from app.task_adapters import .+\n", "")
     replace(
         root / "app/main.py",
-        r"^            if not settings.uses_mariadb:\n(?:                [^\n]*\n)+",
+        r"^            if not settings.is_ledger:\n(?:                [^\n]*\n)+",
         "",
     )
     replace(
@@ -121,7 +123,7 @@ def without_example(root: Path, settings: argparse.Namespace) -> None:
     replace(
         workflow,
         "uv sync --locked --all-extras --all-groups",
-        "uv sync --locked --extra observability --extra mariadb",
+        "uv sync --locked --extra observability",
     )
     replace(workflow, "docker build --build-arg INSTALL_OPTIONAL=true", "docker build")
     replace(
@@ -129,7 +131,7 @@ def without_example(root: Path, settings: argparse.Namespace) -> None:
         r"\A[\s\S]*\Z",
         f"# {settings.product}\n\n{settings.description}\n\n"
         "Configura `APP_ENV=local` en `.env`. Inicia PostgreSQL con `docker compose up -d db`, instala con `uv sync --locked` "
-        "y aplica `uv run alembic upgrade head`. Ejecuta `uv run python -m app` y consulta "
+        "y aplica `uv run alembic --name ledger upgrade head`. Ejecuta `uv run python -m app` y consulta "
         "`/health/ready`. Usa [la guía de módulos](docs/CREATE_MODULE.md) para añadir funcionalidades.\n",
     )
     replace(

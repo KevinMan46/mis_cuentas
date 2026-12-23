@@ -11,26 +11,38 @@ Las pruebas opcionales requieren su extra. La prueba OTLP se omite cuando no est
 
 ## Suite completa
 
-Instala con `uv sync --locked --all-extras --all-groups`. Inicia PostgreSQL y Redis con `docker compose --profile redis up -d --wait db redis`. Para Mis Cuentas, prepara una base MariaDB 11.8 dedicada a pruebas y aplica la revisión con `DATABASE_URL` apuntando temporalmente a esa base. Usa las mismas credenciales en `TEST_LEDGER_DATABASE_URL` durante la suite. [Migración de Mis Cuentas](MIS_CUENTAS.md)
+Instala con `uv sync --locked --all-extras --all-groups`. Inicia PostgreSQL y Redis con `docker compose --profile redis up -d --wait db redis`. En una instancia desechable crea `tasks_test` y `ledger_test` con `docker compose exec -T db createdb -U template tasks_test` y `docker compose exec -T db createdb -U template ledger_test`. Las pruebas requieren 127.0.0.1 y esos nombres exactos. Usa una terminal limpia y excluye cualquier configuración administrativa real de `.env`.
 
 **PowerShell**
 
 ```powershell
 $env:APP_ENV='testing'
-$env:DATABASE_URL='postgresql+psycopg://template:template@127.0.0.1:5432/template'
+$env:APP_PROFILE='tasks'
+$env:DATABASE_URL='postgresql+psycopg://template:template@127.0.0.1:5432/tasks_test'
 $env:TEST_DATABASE_URL=$env:DATABASE_URL
+$env:TEST_LEDGER_DATABASE_URL=$env:DATABASE_URL.Replace('tasks_test','ledger_test')
+$env:MIGRATION_DATABASE_URL=$env:TEST_LEDGER_DATABASE_URL
+$env:APP_PROFILE='ledger'
+uv run --no-sync alembic --name ledger upgrade head
+$env:APP_PROFILE='tasks'
+$env:MIGRATION_DATABASE_URL=$env:TEST_DATABASE_URL
 $env:TEST_REDIS_URL='redis://127.0.0.1:6379/0'
 uv run --no-sync alembic upgrade head
+Remove-Item Env:MIGRATION_DATABASE_URL
 uv run --no-sync python scripts/check.py
 ```
 
 **Linux/macOS**
 
 ```bash
-export APP_ENV=testing
-export DATABASE_URL='postgresql+psycopg://template:template@127.0.0.1:5432/template'
+export APP_ENV=testing APP_PROFILE=tasks
+export DATABASE_URL='postgresql+psycopg://template:template@127.0.0.1:5432/tasks_test'
+export TEST_LEDGER_DATABASE_URL='postgresql+psycopg://template:template@127.0.0.1:5432/ledger_test'
+APP_PROFILE=ledger MIGRATION_DATABASE_URL="$TEST_LEDGER_DATABASE_URL" uv run --no-sync alembic --name ledger upgrade head
+export MIGRATION_DATABASE_URL="$DATABASE_URL"
 export TEST_DATABASE_URL="$DATABASE_URL" TEST_REDIS_URL='redis://127.0.0.1:6379/0'
 uv run --no-sync alembic upgrade head
+unset MIGRATION_DATABASE_URL
 uv run --no-sync python scripts/check.py
 ```
 

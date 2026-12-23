@@ -118,7 +118,7 @@
           "response": []
         },
         {
-          "name": "Verificar conexión con MariaDB",
+          "name": "Verificar conexión con PostgreSQL",
           "event": [
             {
               "listen": "test",
@@ -1300,7 +1300,7 @@
               "response": []
             },
             {
-              "name": "Verificar conexión con MariaDB",
+              "name": "Verificar conexión con PostgreSQL",
               "event": [
                 {
                   "listen": "test",

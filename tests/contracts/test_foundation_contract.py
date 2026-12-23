@@ -8,7 +8,8 @@ from app.main import create_app
 ROOT = Path(__file__).resolve().parents[2]
 ENV_KEYS = {
     "APP_ENV": "testing",
-    "DATABASE_URL": "postgresql+psycopg://owner@db.example/product",
+    "APP_PROFILE": "tasks",
+    "DATABASE_URL": "postgresql+psycopg://owner@db.example/product?sslmode=verify-full",
     "OIDC_ISSUER": "https://identity.example/realms/product",
     "OIDC_AUDIENCE": "product-api",
     "OIDC_JWKS_URL": "https://identity.example/realms/product/keys",

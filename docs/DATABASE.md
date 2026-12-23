@@ -1,5 +1,11 @@
 # PostgreSQL y migraciones
 
+## Mis Cuentas
+
+Sigue la [guía operativa](SUPABASE_SETUP.md). Usa `uv run alembic --name ledger revision --autogenerate -m "change ledger"` y revisa el SQL antes de aplicarlo. Solo se comparan las tablas registradas del esquema privado. Las eliminaciones y cambios de constraints requieren revisión manual. El directorio `migrations/ledger_versions` y `config/mariadb` son históricos. Para ambas líneas activas configura `MIGRATION_DATABASE_URL` fuera del desarrollo local.
+
+## Ejemplo con APP_PROFILE=tasks
+
 Configura `DATABASE_URL` con el driver `postgresql+psycopg`. Ajusta el pool considerando conexiones máximas por réplica. Las sesiones viven dentro de la operación, los timestamps se escriben en UTC y el ejemplo usa UUID. El índice de propietario y fecha sostiene el orden principal y un constraint valida los estados.
 
 ```text

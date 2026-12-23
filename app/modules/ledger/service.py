@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from sqlalchemy import Select, func, select
 from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.sql import SQLColumnExpression
 
@@ -75,13 +76,12 @@ class Ledger:
             async with sessions.begin() as session:
                 yield Ledger(session)
         except IntegrityError as error:
-            code = error.orig.args[0] if error.orig and error.orig.args else None
-            if code in {1451, 1452}:
+            if getattr(error.orig, "sqlstate", None) == "23503":
                 raise AppError(
                     "related_record", "A related record prevents this change.", 409
                 ) from None
             raise
-        except OperationalError:
+        except OperationalError, PoolTimeout:
             raise AppError(
                 "ledger_unavailable", "The ledger is temporarily unavailable.", 503
             ) from None

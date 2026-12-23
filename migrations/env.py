@@ -12,16 +12,20 @@ from app.modules.tasks.models import Task
 assert Task.metadata is Base.metadata  # noqa: S101 - verify model registration
 settings = Settings()
 ledger = context.config.config_ini_section == "ledger"
-if ledger != settings.uses_mariadb:
+if ledger != settings.is_ledger:
     raise RuntimeError(
-        "Use alembic --name ledger for MariaDB and alembic for PostgreSQL."
+        "Match APP_PROFILE to the Alembic section (use --name ledger for ledger)."
     )
 metadata = LedgerBase.metadata if ledger else Base.metadata
 version_table = "ledger_alembic_version" if ledger else "alembic_version"
 
 
 def include_name(name: str | None, type_: str, parent_names: object) -> bool:
-    return not ledger or type_ != "table" or name in metadata.tables
+    if not ledger:
+        return True
+    if type_ == "schema":
+        return name == "ledger"
+    return type_ != "table" or f"ledger.{name}" in metadata.tables
 
 
 def migrate(connection: Connection) -> None:
@@ -30,14 +34,18 @@ def migrate(connection: Connection) -> None:
         target_metadata=metadata,
         compare_type=True,
         version_table=version_table,
+        version_table_schema="ledger" if ledger else None,
+        include_schemas=ledger,
         include_name=include_name,
     )
     with context.begin_transaction():
+        if ledger:
+            context.execute("CREATE SCHEMA IF NOT EXISTS ledger")
         context.run_migrations()
 
 
 async def online() -> None:
-    engine = create_engine(settings)
+    engine = create_engine(settings, administrative=True)
     try:
         async with engine.connect() as connection:
             await connection.run_sync(migrate)
@@ -47,12 +55,16 @@ async def online() -> None:
 
 if context.is_offline_mode():
     context.configure(
-        url=settings.database_url,
+        url=settings.administrative_url,
         target_metadata=metadata,
         literal_binds=True,
         version_table=version_table,
+        version_table_schema="ledger" if ledger else None,
+        include_schemas=ledger,
     )
     with context.begin_transaction():
+        if ledger:
+            context.execute("CREATE SCHEMA IF NOT EXISTS ledger")
         context.run_migrations()
 else:
     asyncio.run(online(), loop_factory=event_loop)

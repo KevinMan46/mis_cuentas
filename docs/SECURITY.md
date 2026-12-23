@@ -13,7 +13,7 @@ Keycloak es opcional. La verificación de identidad y autorización es obligator
 
 ## Proveedor local y externo
 
-El perfil MariaDB de Mis Cuentas usa un administrador local. Su excepción pública es `POST /api/v1/auth/login`, con un límite de diez solicitudes por minuto por IP y proceso. La CLI provisiona la cuenta, MariaDB guarda el hash Argon2id de la contraseña y el token de sesión dura una hora. El cierre de sesión y el restablecimiento de contraseña revocan sesiones. [Configuración y uso](MIS_CUENTAS.md)
+El perfil `ledger` de Mis Cuentas usa un administrador local. Su excepción pública es `POST /api/v1/auth/login`, con un límite de diez solicitudes por minuto por IP y proceso. La CLI provisiona la cuenta, PostgreSQL guarda el hash Argon2id de la contraseña y el token de sesión dura una hora. El cierre de sesión y el restablecimiento de contraseña revocan sesiones. [Configuración y uso](MIS_CUENTAS.md)
 
 En local, el [inicio rápido](../README.md) levanta Keycloak con el realm `template` y usa Client Credentials de `template-machine`. Para el cliente público `template-web`, crea un usuario en el realm, asigna un rol y usa Authorization Code con PKCE S256, `state` y una redirect URI registrada. Canjea con el `code_verifier` original mediante una librería OAuth. Guarda credenciales máquina fuera del navegador y emplea identidades dedicadas en pruebas.
 

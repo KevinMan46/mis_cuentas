@@ -76,6 +76,11 @@ class Settings(BaseSettings):
         hide_input_in_errors=True,
     )
 
+    app_profile: Literal["ledger", "tasks"] = "ledger"
+    migration_database_url: str | None = Field(default=None, repr=False)
+    database_mode: Literal["direct", "session", "transaction"] = "direct"
+    database_connect_timeout: Annotated[int, Field(ge=2, le=60)] = 5
+    database_pool_timeout: Annotated[int, Field(ge=1, le=120)] = 5
     app_name: str = "Python Backend Template"
     app_version: str = "0.1.0"
     app_env: Environment = "unconfigured"
@@ -88,8 +93,8 @@ class Settings(BaseSettings):
         default="postgresql+psycopg://template:template@127.0.0.1:5432/template",
         repr=False,
     )
-    database_pool_size: Annotated[int, Field(ge=1, le=100)] = 5
-    database_max_overflow: Annotated[int, Field(ge=0, le=100)] = 5
+    database_pool_size: Annotated[int, Field(ge=1, le=100)] = 2
+    database_max_overflow: Annotated[int, Field(ge=0, le=100)] = 0
     database_statement_timeout_ms: Annotated[int, Field(ge=100, le=120000)] = 10000
     database_lock_timeout_ms: Annotated[int, Field(ge=100, le=30000)] = 3000
     database_tls_ca: str | None = None
@@ -129,20 +134,65 @@ class Settings(BaseSettings):
     trusted_hosts: list[str] = ["localhost", "127.0.0.1", "backend", "testserver"]
 
     @property
-    def uses_mariadb(self) -> bool:
-        return make_url(self.database_url).drivername == "mysql+asyncmy"
+    def is_ledger(self) -> bool:
+        return self.app_profile == "ledger"
+
+    @property
+    def administrative_url(self) -> str:
+        if self.migration_database_url:
+            return self.migration_database_url
+        if (
+            self.app_env in {"local", "testing"}
+            and make_url(self.database_url).host
+            in {"localhost", "127.0.0.1", "::1", "db"}
+            and self.database_mode != "transaction"
+        ):
+            return self.database_url
+        raise ValueError("Set MIGRATION_DATABASE_URL for administrative operations")
 
     @model_validator(mode="after")
     def validate_environment(self) -> Settings:
         if self.app_env == "unconfigured":
             raise ValueError("Select APP_ENV explicitly")
+        secured = self.app_env not in {"local", "testing"}
         try:
             database = make_url(self.database_url)
+            migration = (
+                make_url(self.migration_database_url)
+                if self.migration_database_url
+                else None
+            )
         except ArgumentError, ValueError:
-            raise ValueError("Invalid DATABASE_URL") from None
-        if database.drivername not in {"postgresql+psycopg", "mysql+asyncmy"}:
-            raise ValueError("Unsupported DATABASE_URL driver")
-        if self.uses_mariadb and any(
+            raise ValueError("Invalid PostgreSQL URL") from None
+        for url in (database, migration):
+            if url is None:
+                continue
+            if (
+                url.drivername != "postgresql+psycopg"
+                or not url.host
+                or not url.database
+                or set(url.query) - {"sslmode", "sslrootcert"}
+                or any(not isinstance(v, str) for v in url.query.values())
+            ):
+                raise ValueError("Invalid PostgreSQL connection settings")
+            if (
+                secured or url.host not in {"localhost", "127.0.0.1", "::1", "db"}
+            ) and url.query.get("sslmode") != "verify-full":
+                raise ValueError("PostgreSQL requires verified TLS")
+        if migration and (
+            migration.port == 6543
+            or (
+                secured
+                and (migration.username or "").split(".")[0]
+                == (database.username or "").split(".")[0]
+            )
+        ):
+            raise ValueError(
+                "Use a separate migration role and direct or session connection"
+            )
+        if database.port == 6543 and self.database_mode != "transaction":
+            raise ValueError("Use transaction mode for port 6543")
+        if self.is_ledger and any(
             (
                 self.graphql_enabled,
                 self.websocket_enabled,
@@ -151,18 +201,11 @@ class Settings(BaseSettings):
                 self.redis_enabled,
             )
         ):
-            raise ValueError("MariaDB supports the ledger REST profile")
+            raise ValueError("Ledger only supports REST")
 
-        secured = self.app_env not in {"local", "testing"}
         production = self.app_env in {"staging", "production"}
-        if secured and self.uses_mariadb and not self.database_tls_ca:
-            raise ValueError(
-                "MariaDB requires DATABASE_TLS_CA outside local and testing"
-            )
-        if self.uses_mariadb and database.query:
-            raise ValueError("Use settings instead of MariaDB URL query parameters")
         schemes = {"https"} if secured else {"https", "http"}
-        if not self.uses_mariadb:
+        if not self.is_ledger:
             try:
                 endpoint(self.oidc_issuer, schemes)
                 if self.oidc_jwks_url is not None:
@@ -196,16 +239,13 @@ class Settings(BaseSettings):
                 )
             if (
                 not database.username
-                or database.username in {"postgres", "template", "root"}
+                or database.username.lower().split(".")[0]
+                in {"postgres", "template", "root", "supabase_admin"}
                 or not database.host
                 or not database.database
                 or len(password) < 12
                 or password.lower() in UNSAFE_PASSWORDS
                 or any(c in password for c in "<>{}")
-                or (
-                    not self.uses_mariadb
-                    and database.query.get("sslmode") != "verify-full"
-                )
             ):
                 raise ValueError(
                     "Production database requires an explicit runtime role, credential and verified TLS"

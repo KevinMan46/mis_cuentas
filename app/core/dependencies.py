@@ -25,7 +25,7 @@ async def authenticate_request(request: HTTPConnection) -> Principal:
     if len(values) != 1:
         raise unauthorized()
     state = runtime(request)
-    verifier = state.http_tokens if state.settings.uses_mariadb else state.tokens
+    verifier = state.http_tokens if state.settings.is_ledger else state.tokens
     if verifier is None:
         raise AppError(
             "auth_unavailable", "Authentication is temporarily unavailable.", 503
@@ -44,7 +44,7 @@ async def require_private(request: HTTPConnection) -> None:
     route = (request.scope["method"], request.scope["path"])
     if route in PUBLIC_HTTP_ROUTES:
         return
-    if route == LEDGER_LOGIN_ROUTE and runtime(request).settings.uses_mariadb:
+    if route == LEDGER_LOGIN_ROUTE and runtime(request).settings.is_ledger:
         return
     if route == ("GET", "/graphql") and runtime(request).settings.graphql_ide:
         return

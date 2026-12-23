@@ -1,3 +1,11 @@
+## Migración autorizada a PostgreSQL
+
+1. Separar `APP_PROFILE` del driver y preservar REST, OIDC para tareas y sesiones para Mis Cuentas. Compartir psycopg evita mantener dos drivers. La alternativa de adoptar tablas Laravel se descarta porque el destino está vacío.
+2. Crear un esquema privado con Alembic, aislar roles y limitar el pool. Probar en un clúster temporal la migración repetida, las restricciones, los permisos y la suite. Comparar OpenAPI permitiendo únicamente el máximo de BIGINT.
+3. Antes de importar, comprobar rango de IDs, fechas y saldos. Conservar la instalación anterior y sus respaldos. Para volver, detener escrituras y recuperar la versión y configuración anteriores. Conciliar cualquier alta posterior de PostgreSQL antes del cambio. [ADR 0004](docs/adr/0004-ledger-postgresql.md)
+
+## Historial
+
 # Planes de implementación
 
 ## Registro de encargos

@@ -7,6 +7,7 @@ import httpx
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
+from sqlalchemy.engine import make_url
 
 from app.core.config import Settings
 from app.core.loops import event_loop
@@ -20,12 +21,28 @@ def pytest_asyncio_loop_factories() -> dict[str, Callable[..., object]]:
     return {"backend": event_loop}
 
 
+def isolated_url(value: str, name: str) -> str:
+    url = make_url(value)
+    if (
+        url.drivername != "postgresql+psycopg"
+        or url.host != "127.0.0.1"
+        or url.database != name
+        or url.query
+        or os.environ.get("PGHOSTADDR")
+        or os.environ.get("PGSERVICE")
+        or not url.username
+        or os.environ.get("APP_ENV", "testing") != "testing"
+    ):
+        raise ValueError("Tests require an isolated local PostgreSQL test database")
+    return value
+
+
 @pytest.fixture
 def database_url() -> str:
     value = os.environ.get("TEST_DATABASE_URL")
     if not value:
         pytest.skip("Set TEST_DATABASE_URL to a migrated PostgreSQL test database")
-    return value
+    return isolated_url(value, "tasks_test")
 
 
 @pytest.fixture(scope="session")
@@ -86,4 +103,6 @@ def oidc(monkeypatch: pytest.MonkeyPatch, signing_key: rsa.RSAPrivateKey) -> lis
 
 @pytest.fixture
 def settings() -> Settings:
-    return Settings(_env_file=None, app_env="testing", oidc_issuer=ISSUER)
+    return Settings(
+        _env_file=None, app_profile="tasks", app_env="testing", oidc_issuer=ISSUER
+    )

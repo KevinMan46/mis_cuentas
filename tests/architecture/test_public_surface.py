@@ -7,7 +7,11 @@ from app.main import create_app
 
 
 def test_registered_http_routes_inherit_authentication_and_public_inventory() -> None:
-    app = create_app(Settings(_env_file=None, app_env="testing", docs_enabled=False))
+    app = create_app(
+        Settings(
+            _env_file=None, app_profile="tasks", app_env="testing", docs_enabled=False
+        )
+    )
     public = set(PUBLIC_HTTP_ROUTES)
     for route in app.routes:
         assert not isinstance(route, Route) or isinstance(route, APIRoute), (

@@ -11,31 +11,34 @@ from pydantic import SecretStr
 
 from app.core.config import Settings
 from app.core.errors import AppError
+from app.core.loops import event_loop
 from app.main import create_app
 from app.modules.ledger.schemas import Login
-from tests.conftest import Token
+from tests.conftest import Token, isolated_url
 
 API = "/api/v1"
-TEST_URL = "mysql+asyncmy://unused@127.0.0.1:1/unavailable"
+TEST_URL = "postgresql+psycopg://unused@127.0.0.1:1/unavailable"
 ADMIN = {"username": "ledger-test", "password": "isolated-test-passphrase"}
 LOGIN_PATH = f"{API}/auth/login"
 
 pytestmark = pytest.mark.ledger_integration
-pytest.importorskip("asyncmy")
-pytest.importorskip("argon2")
 
 
 def app_settings(url: str) -> Settings:
-    return Settings(_env_file=None, app_env="testing", database_url=url)
+    return Settings(
+        _env_file=None, app_env="testing", app_profile="ledger", database_url=url
+    )
 
 
 @pytest.fixture
 def ledger_client() -> Iterator[TestClient]:
     url = os.environ.get("TEST_LEDGER_DATABASE_URL")
     if not url:
-        pytest.skip("Set TEST_LEDGER_DATABASE_URL to a migrated MariaDB test database")
-    app = create_app(app_settings(url))
-    with TestClient(app) as client:
+        pytest.skip(
+            "Set TEST_LEDGER_DATABASE_URL to a migrated PostgreSQL test database"
+        )
+    app = create_app(app_settings(isolated_url(url, "ledger_test")))
+    with TestClient(app, backend_options={"loop_factory": event_loop}) as client:
         assert client.portal is not None
         admin = Login(username=ADMIN["username"], password=SecretStr(ADMIN["password"]))
         provision = app.state.runtime.http_tokens.provision
@@ -56,7 +59,7 @@ def test_ledger_auth_and_unavailable_database(token: Token) -> None:
     assert f"{API}/tasks" not in paths
     assert paths[f"{API}/clients"]["get"]["security"] == [{"HTTPBearer": []}]
     assert "security" not in paths[LOGIN_PATH]["post"]
-    with TestClient(app) as client:
+    with TestClient(app, backend_options={"loop_factory": event_loop}) as client:
         assert client.get(f"{API}/clients").status_code == 401
         assert (
             client.get(
@@ -109,7 +112,9 @@ def test_login_attempts_are_limited(monkeypatch: pytest.MonkeyPatch) -> None:
         "app.core.middleware.time",
         SimpleNamespace(monotonic=lambda: 180, perf_counter=time.perf_counter),
     )
-    with TestClient(create_app(app_settings(TEST_URL))) as client:
+    with TestClient(
+        create_app(app_settings(TEST_URL)), backend_options={"loop_factory": event_loop}
+    ) as client:
         for _ in range(10):
             assert client.post(LOGIN_PATH, json={}).status_code == 422
         assert client.post(LOGIN_PATH, json={}).status_code == 429
@@ -259,3 +264,88 @@ def test_movement_creation_and_account_deletion_are_consistent(
         assert client.delete(f"{API}/inputs/{created.json()['id']}").status_code == 204
         assert client.delete(path).status_code == 204
     assert client.delete(client_path).status_code == 204
+
+
+def test_balance_utc_and_signed_id_limit(ledger_client: TestClient) -> None:
+    client = ledger_client
+    owner = client.post(
+        f"{API}/clients", json={"first_name": "Ana", "last_name": "Test"}
+    ).json()["id"]
+    path = f"{API}/clients/{owner}"
+    account = client.post(f"{path}/accounts", json={"initial_amount": "0.00"}).json()
+    account_path = f"{API}/accounts/{account['id']}"
+    for amount in ("-100.00", "25.00"):
+        movement = client.post(
+            f"{account_path}/inputs", json={"input_amount": amount}
+        ).json()
+        assert movement["created_at"].endswith("Z")
+    assert client.get(account_path).json()["balance"] == "-75.00"
+    assert client.get(f"{path}/balance").json()["balance"] == "-75.00"
+    assert client.get(f"{API}/clients/{2**63}").status_code == 422
+    assert client.get(f"{API}/clients", params={"before_id": 2**63}).status_code == 422
+
+
+def test_postgres_constraints_and_rollback(ledger_client: TestClient) -> None:
+    import psycopg
+
+    url = isolated_url(os.environ["TEST_LEDGER_DATABASE_URL"], "ledger_test")
+    with psycopg.connect(url.replace("postgresql+psycopg", "postgresql")) as conn:
+        assert conn.execute(
+            "SELECT bool_and(octet_length(token_hash)=32) FROM ledger.ledger_sessions"
+        ).fetchone() == (True,)
+        with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
+            conn.execute("INSERT INTO ledger.ledger_sessions VALUES ('x',1,1)")
+        with pytest.raises(psycopg.errors.ForeignKeyViolation), conn.transaction():
+            row = conn.execute(
+                "INSERT INTO ledger.clients(first_name,last_name) VALUES ('Test','Rollback') RETURNING id"
+            ).fetchone()
+            conn.execute(
+                "INSERT INTO ledger.accounts(initial_amount,client_id) VALUES (0,-1)"
+            )
+        assert (
+            conn.execute("SELECT id FROM ledger.clients WHERE id=%s", row).fetchone()
+            is None
+        )
+
+
+@pytest.mark.parametrize("mode", ["session", "transaction"])
+async def test_database_modes(ledger_client: TestClient, mode: str) -> None:
+    from sqlalchemy import text
+
+    from app.core.database import create_engine
+
+    settings = ledger_client.app.state.runtime.settings.model_copy(
+        update={"database_mode": mode}
+    )
+    engine = create_engine(settings)
+    try:
+        async with engine.begin() as connection:
+            assert await connection.scalar(text("SHOW statement_timeout")) == "10s"
+            assert await connection.scalar(text("SHOW lock_timeout")) == "3s"
+            raw = await connection.get_raw_connection()
+            assert (raw.driver_connection.prepare_threshold is None) == (
+                mode == "transaction"
+            )
+    finally:
+        await engine.dispose()
+
+
+def test_admin_cli_uses_migration_connection_and_revokes_session(
+    ledger_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.modules.ledger import admin
+
+    url = isolated_url(os.environ["TEST_LEDGER_DATABASE_URL"], "ledger_test")
+    settings = Settings(
+        _env_file=None,
+        app_env="testing",
+        app_profile="ledger",
+        database_url=TEST_URL,
+        migration_database_url=url,
+    )
+    monkeypatch.setattr(admin, "Settings", lambda: settings)
+    monkeypatch.setattr(admin, "getpass", lambda _: ADMIN["password"])
+    monkeypatch.setattr("sys.argv", ["admin", ADMIN["username"], "--reset"])
+    admin.main()
+    assert ledger_client.get(f"{API}/auth/me").status_code == 401
+    assert ledger_client.post(LOGIN_PATH, json=ADMIN).status_code == 200

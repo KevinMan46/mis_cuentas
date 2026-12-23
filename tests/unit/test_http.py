@@ -11,20 +11,37 @@ from app.main import create_app
 
 def test_production_settings_are_validated() -> None:
     with pytest.raises(ValidationError, match="HTTPS"):
-        Settings(_env_file=None, app_env="production")
+        Settings(
+            _env_file=None,
+            app_profile="tasks",
+            database_url="postgresql+psycopg://runtime@db.example/test?sslmode=verify-full",
+            app_env="production",
+        )
     with pytest.raises(ValidationError, match="Disable docs"):
         Settings(
-            _env_file=None, app_env="production", oidc_issuer="https://issuer.example"
+            _env_file=None,
+            app_profile="tasks",
+            database_url="postgresql+psycopg://runtime@db.example/test?sslmode=verify-full",
+            app_env="production",
+            oidc_issuer="https://issuer.example",
         )
     with pytest.raises(ValidationError, match="gRPC TLS"):
         Settings(
             _env_file=None,
+            app_profile="tasks",
+            database_url="postgresql+psycopg://runtime@db.example/test?sslmode=verify-full",
             app_env="development",
             oidc_issuer="https://issuer.example",
             grpc_enabled=True,
         )
     with pytest.raises(ValidationError, match="CORS"):
-        Settings(_env_file=None, app_env="testing", cors_allowed_origins=["*"])
+        Settings(
+            _env_file=None,
+            app_profile="tasks",
+            database_url="postgresql+psycopg://runtime@db.example/test?sslmode=verify-full",
+            app_env="testing",
+            cors_allowed_origins=["*"],
+        )
 
 
 def test_health_docs_and_optional_routes(settings: Settings) -> None:

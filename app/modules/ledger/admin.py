@@ -15,7 +15,7 @@ from app.modules.ledger.schemas import Login
 
 
 async def provision(settings: Settings, data: Login, *, reset: bool) -> None:
-    engine = create_engine(settings)
+    engine = create_engine(settings, administrative=True)
     try:
         await LocalAuth(create_sessions(engine)).provision(data, reset=reset)
     finally:
@@ -33,10 +33,11 @@ def main() -> None:
     args = parser.parse_args()
     try:
         settings = Settings()
-    except ValidationError:
-        parser.error("Configure APP_ENV and DATABASE_URL for MariaDB in .env.")
-    if not settings.uses_mariadb:
-        parser.error("DATABASE_URL must point to the Mis Cuentas MariaDB database.")
+        _ = settings.administrative_url
+    except ValueError:
+        parser.error("Configure APP_ENV and PostgreSQL URLs in .env.")
+    if not settings.is_ledger:
+        parser.error("Select APP_PROFILE=ledger.")
     try:
         with catch_warnings():
             simplefilter("error", GetPassWarning)

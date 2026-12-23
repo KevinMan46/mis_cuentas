@@ -92,6 +92,7 @@ def test_explicit_environment(monkeypatch: pytest.MonkeyPatch) -> None:
 def production_config() -> dict[str, object]:
     return {
         "app_env": "production",
+        "app_profile": "tasks",
         "docs_enabled": False,
         "trusted_hosts": ["api.example.com"],
         "oidc_issuer": "https://identity.example.com",

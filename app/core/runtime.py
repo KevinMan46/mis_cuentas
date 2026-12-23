@@ -17,9 +17,21 @@ from app.integrations.http import create_http_client
 class Runtime:
     settings: Settings
     engine: AsyncEngine
-    http: httpx.AsyncClient
-    tokens: TokenVerifier
+    _http: httpx.AsyncClient | None = None
+    _tokens: TokenVerifier | None = None
     http_tokens: BearerVerifier | None = None
+
+    @property
+    def http(self) -> httpx.AsyncClient:
+        if self._http is None:
+            raise RuntimeError("HTTP client requires tasks")
+        return self._http
+
+    @property
+    def tokens(self) -> TokenVerifier:
+        if self._tokens is None:
+            raise RuntimeError("OIDC requires tasks")
+        return self._tokens
 
 
 class BearerVerifier(Protocol):
@@ -31,5 +43,8 @@ async def resources(settings: Settings) -> AsyncIterator[Runtime]:
     async with AsyncExitStack() as stack:
         engine = create_engine(settings)
         stack.push_async_callback(engine.dispose)
+        if settings.is_ledger:
+            yield Runtime(settings, engine)
+            return
         http = await stack.enter_async_context(create_http_client())
         yield Runtime(settings, engine, http, TokenVerifier(settings, http))

@@ -17,26 +17,17 @@ jobs:
   candidate:
     runs-on: ubuntu-latest
     timeout-minutes: 35
-    services:
-      mariadb:
-        image: mariadb:11.8@sha256:f9c8e1499321d4fef75cd16828bfa6e64a108710ab50c27a27e27812f22afc24
-        env:
-          MARIADB_RANDOM_ROOT_PASSWORD: "1"
-          MARIADB_DATABASE: mis_cuentas_test
-          MARIADB_USER: ledger_test
-          MARIADB_PASSWORD: ledger-test-only
-        ports: ["3306:3306"]
-        options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 2s --health-timeout 3s --health-retries 20
     defaults:
       run:
         shell: bash
         working-directory: candidate
     env:
       APP_ENV: testing
-      DATABASE_URL: postgresql+psycopg://template:template@127.0.0.1:5432/template
-      TEST_DATABASE_URL: postgresql+psycopg://template:template@127.0.0.1:5432/template
+      APP_PROFILE: tasks
+      DATABASE_URL: postgresql+psycopg://template:template@127.0.0.1:5432/tasks_test
+      TEST_DATABASE_URL: postgresql+psycopg://template:template@127.0.0.1:5432/tasks_test
       TEST_REDIS_URL: redis://127.0.0.1:6379/0
-      TEST_LEDGER_DATABASE_URL: mysql+asyncmy://ledger_test:ledger-test-only@127.0.0.1:3306/mis_cuentas_test
+      TEST_LEDGER_DATABASE_URL: postgresql+psycopg://template:template@127.0.0.1:5432/ledger_test
       CANDIDATE_PYTHON: ${{ inputs.python }}
       CANDIDATE_PACKAGES: ${{ inputs.packages }}
       TRIGGER: ${{ github.event_name }}
@@ -93,14 +84,19 @@ jobs:
             args+=(--candidate-python)
           fi
           uv run --no-sync python scripts/check_versions.py --inventory "${args[@]}" > "$RUNNER_TEMP/candidate-stack.txt"
+          docker compose exec -T db createdb -U template tasks_test
+          docker compose exec -T db createdb -U template ledger_test
           uv run --no-sync alembic upgrade head
           uv run --no-sync alembic downgrade base
           uv run --no-sync alembic upgrade head
           uv run --no-sync alembic check
-          DATABASE_URL="$TEST_LEDGER_DATABASE_URL" uv run --no-sync alembic --name ledger upgrade head
+          APP_PROFILE=ledger DATABASE_URL="$TEST_LEDGER_DATABASE_URL" uv run --no-sync alembic --name ledger upgrade head
+          APP_PROFILE=ledger DATABASE_URL="$TEST_LEDGER_DATABASE_URL" uv run --no-sync alembic --name ledger upgrade head
+          APP_PROFILE=ledger DATABASE_URL="$TEST_LEDGER_DATABASE_URL" uv run --no-sync alembic --name ledger check
+          cat config/postgres/ledger-runtime-privileges.sql tests/security/ledger_privileges.sql | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U template -d ledger_test
           if [[ -f tests/security/postgres_privileges.sql ]]; then
             { printf 'BEGIN;\n'; cat config/postgres/runtime-privileges.sql tests/security/postgres_privileges.sql; printf 'ROLLBACK;\n'; } |
-              docker compose exec -T db psql -v ON_ERROR_STOP=1 -U template -d template
+              docker compose exec -T db psql -v ON_ERROR_STOP=1 -U template -d tasks_test
           fi
           uv run --no-sync python scripts/check.py "${args[@]}"
           uv run --no-sync pip-audit --local

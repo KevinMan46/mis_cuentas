@@ -1,5 +1,6 @@
 x-app-env: &app-env
   APP_ENV: local
+  APP_PROFILE: tasks
   DATABASE_URL: postgresql+psycopg://template:template@db:5432/template
   OIDC_ISSUER: http://localhost:8080/realms/template
   OIDC_JWKS_URL: http://keycloak:8080/realms/template/protocol/openid-connect/certs

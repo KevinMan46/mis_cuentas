@@ -1,6 +1,6 @@
 # ADR 0002. Persistencia de Mis Cuentas
 
-La decisión de identidad de esta revisión fue sustituida por el [ADR 0003](0003-ledger-local-auth.md).
+La persistencia fue sustituida por el [ADR 0004](0004-ledger-postgresql.md). La decisión de identidad de esta revisión fue sustituida por el [ADR 0003](0003-ledger-local-auth.md).
 
 Mis Cuentas usa MariaDB 11.8 para continuar con el esquema de Laravel y sus registros. Mantiene REST, SQLAlchemy asíncrono, Alembic y OIDC en el monolito modular. El perfil se selecciona por el driver de `DATABASE_URL`. PostgreSQL sigue disponible para el ejemplo del template.
 

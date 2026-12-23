@@ -2,24 +2,9 @@
 
 El administrador registra personas en `clients`, sus cuentas en `accounts` y cada entrada o salida en `inputs`. Cada cuenta pertenece a un cliente y cada movimiento a una cuenta. Se usa una sola moneda para todo el registro, con dos decimales. Al guardar un encargo de 100 registra `"-100.00"`. Si devuelves 25, registra `"25.00"`. Con un monto inicial de cero, el saldo queda en `"-75.00"` y todavía le debes 75 a esa persona. Si el saldo resulta positivo, la persona te debe el importe mostrado.
 
-## Preparar MariaDB 11.8
+## Preparar PostgreSQL
 
-1. Para empezar vacío, crea la base con `CREATE DATABASE mis_cuentas CHARACTER SET utf8mb4;`. Para reutilizar Laravel, trabaja primero en una copia de la base existente y selecciona el nombre de esa base en `DATABASE_URL`.
-2. Copia [el ejemplo de configuración](../.env.mis-cuentas.example) a `.env` y completa la conexión. Codifica caracteres reservados de la contraseña en la URL. Instala el extra del driver con `uv sync --locked --extra mariadb`.
-3. Corre `uv run --no-sync alembic --name ledger upgrade head` con la conexión del usuario de migraciones. La revisión valida los tipos de las columnas y las claves foráneas de las tablas existentes. Conserva los IDs, movimientos y tablas auxiliares de Laravel. MariaDB puede confirmar DDL por separado, así que para revertir la adopción se usa el respaldo previo.
-4. Si prefieres instalar la base vacía desde un cliente SQL, ejecuta [schema.sql](../config/mariadb/schema.sql) una vez en la base seleccionada. Incluye el registro de la revisión de Alembic. Para bases existentes usa la migración en línea para validar el esquema antes de adoptarlo.
-5. Configura la conexión de la API con un usuario dedicado. En el ejemplo, sustituye la contraseña y ajusta el host a la interfaz desde la que conecta la API.
-
-```sql
-CREATE USER 'mis_cuentas_app'@'127.0.0.1' IDENTIFIED BY '<contraseña propia>';
-GRANT SELECT, INSERT, UPDATE, DELETE ON mis_cuentas.clients TO 'mis_cuentas_app'@'127.0.0.1';
-GRANT SELECT, INSERT, UPDATE, DELETE ON mis_cuentas.accounts TO 'mis_cuentas_app'@'127.0.0.1';
-GRANT SELECT, INSERT, UPDATE, DELETE ON mis_cuentas.inputs TO 'mis_cuentas_app'@'127.0.0.1';
-GRANT SELECT ON mis_cuentas.ledger_admin TO 'mis_cuentas_app'@'127.0.0.1';
-GRANT SELECT, INSERT, DELETE ON mis_cuentas.ledger_sessions TO 'mis_cuentas_app'@'127.0.0.1';
-```
-
-Fuera de local y pruebas, publica la API por HTTPS, configura la CA de MariaDB en `DATABASE_TLS_CA` y usa `REQUIRE SSL` en la cuenta de la aplicación.
+Usa `APP_PROFILE=ledger` y sigue los [pasos de instalación y permisos](SUPABASE_SETUP.md). Alembic crea cinco tablas en el esquema privado `ledger` y su propia tabla de versión. Los IDs positivos llegan hasta 9223372036854775807. Conserva los IDs como texto en hojas de cálculo para evitar el redondeo.
 
 ## Iniciar sesión como administrador
 
@@ -70,4 +55,4 @@ Un `DELETE` de movimiento lo borra definitivamente y el saldo se recalcula. El b
 
 ## Verificación local
 
-En una base temporal, aplica la migración y establece `TEST_LEDGER_DATABASE_URL` con la URL de esa base. Ejecuta `uv run --no-sync python -m pytest tests/integration/test_ledger.py`. Las pruebas crean y borran filas de ejemplo.
+En una base temporal local llamada `ledger_test`, con `APP_ENV=testing`, aplica la migración y establece `TEST_LEDGER_DATABASE_URL` con la URL de esa base. Ejecuta `uv run --no-sync python -m pytest tests/integration/test_ledger.py`. Las pruebas crean y borran filas de ejemplo.
