@@ -1,3 +1,4 @@
+import re
 from ipaddress import ip_address
 from typing import Annotated, Literal
 from urllib.parse import SplitResult, urlsplit
@@ -76,6 +77,9 @@ class Settings(BaseSettings):
         hide_input_in_errors=True,
     )
 
+    vercel: bool = False
+    vercel_env: str | None = None
+    vercel_url: str | None = None
     app_profile: Literal["ledger", "tasks"] = "ledger"
     migration_database_url: str | None = Field(default=None, repr=False)
     database_mode: Literal["direct", "session", "transaction"] = "direct"
@@ -98,6 +102,7 @@ class Settings(BaseSettings):
     database_statement_timeout_ms: Annotated[int, Field(ge=100, le=120000)] = 10000
     database_lock_timeout_ms: Annotated[int, Field(ge=100, le=30000)] = 3000
     database_tls_ca: str | None = None
+    database_tls_ca_pem: str | None = Field(default=None, repr=False)
     redis_url: str = Field(default="redis://127.0.0.1:6379/0", repr=False)
     redis_enabled: bool = False
     redis_channel: str = "python-backend-template:tasks:v1"
@@ -152,6 +157,12 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_environment(self) -> Settings:
+        if self.vercel and self.vercel_env not in {
+            "production",
+            "preview",
+            "development",
+        }:
+            raise ValueError("Missing or unsupported VERCEL_ENV")
         if self.app_env == "unconfigured":
             raise ValueError("Select APP_ENV explicitly")
         secured = self.app_env not in {"local", "testing"}
@@ -179,6 +190,35 @@ class Settings(BaseSettings):
                 secured or url.host not in {"localhost", "127.0.0.1", "::1", "db"}
             ) and url.query.get("sslmode") != "verify-full":
                 raise ValueError("PostgreSQL requires verified TLS")
+        if self.database_tls_ca and "sslrootcert" in database.query:
+            raise ValueError("Choose one source of PostgreSQL CA certificates")
+        if self.database_tls_ca_pem is not None:
+            if (
+                self.database_tls_ca
+                or "sslrootcert" in database.query
+                or not re.fullmatch(
+                    r"(?:\s*-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\s]+-----END CERTIFICATE-----\s*)+",
+                    self.database_tls_ca_pem,
+                )
+            ):
+                raise ValueError("Provide only a public PostgreSQL CA bundle")
+        if self.vercel_env in {"production", "preview"}:
+            expected = "production" if self.vercel_env == "production" else "staging"
+            if (
+                self.app_env != expected
+                or not self.is_ledger
+                or migration
+                or self.database_mode != "transaction"
+                or database.port != 6543
+                or not re.fullmatch(
+                    r"ledger_runtime\.[a-z0-9]+", database.username or ""
+                )
+                or not concrete_host(database.host or "", production=True)
+                or not (self.database_tls_ca or self.database_tls_ca_pem)
+            ):
+                raise ValueError("Invalid Vercel ledger configuration")
+            if "trusted_hosts" not in self.model_fields_set and self.vercel_url:
+                self.trusted_hosts = [self.vercel_url]
         if migration and (
             migration.port == 6543
             or (
@@ -241,6 +281,10 @@ class Settings(BaseSettings):
                 not database.username
                 or database.username.lower().split(".")[0]
                 in {"postgres", "template", "root", "supabase_admin"}
+                or (
+                    self.is_ledger
+                    and database.username.split(".")[0] != "ledger_runtime"
+                )
                 or not database.host
                 or not database.database
                 or len(password) < 12

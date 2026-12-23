@@ -63,7 +63,14 @@ class JsonFormatter(logging.Formatter):
                 "event": record.getMessage(),
                 **{
                     key: getattr(record, key)
-                    for key in ("request_id", "correlation_id", "duration_ms", "status")
+                    for key in (
+                        "request_id",
+                        "correlation_id",
+                        "method",
+                        "route",
+                        "duration_ms",
+                        "status",
+                    )
                     if hasattr(record, key)
                 },
             }
@@ -77,6 +84,7 @@ class HttpGuard:
         max_body: int,
         rate: int,
         hsts: bool,
+        vercel_proxy: bool = False,
         observe: Callable[[str, int, float], None] | None = None,
         login_route: tuple[str, str] | None = None,
     ) -> None:
@@ -84,6 +92,7 @@ class HttpGuard:
         self.max_body = max_body
         self.rate = rate
         self.hsts = hsts
+        self.vercel_proxy = vercel_proxy
         self.observe = observe
         self.login_route = login_route
         self.minute = -1
@@ -98,9 +107,13 @@ class HttpGuard:
             self.counts.clear()
             self.login_counts.clear()
             self.minute = minute
-        ip = scope.get("client")
+        peer = scope.get("client")
+        address = peer[0] if peer else ""
+        if self.vercel_proxy:
+            forwarded = Headers(scope=scope).getlist("x-vercel-forwarded-for")
+            address = forwarded[0] if len(forwarded) == 1 else ""
         try:
-            client = str(ip_address(ip[0])) if ip else "unknown"
+            client = str(ip_address(address)) if "%" not in address else "unknown"
         except ValueError:
             client = "unknown"
         if client not in self.counts and len(self.counts) >= 10000:
@@ -123,7 +136,9 @@ class HttpGuard:
         started = time.perf_counter()
         headers = Headers(scope=scope)
         request_id = str(uuid4())
-        correlation_id = identifier(headers.get("x-correlation-id"))
+        correlation_id = identifier(
+            headers.get("x-correlation-id") or headers.get("x-request-id")
+        )
         scope.setdefault("state", {}).update(
             request_id=request_id, correlation_id=correlation_id
         )
@@ -216,7 +231,11 @@ class HttpGuard:
             try:
                 response_deadline = asyncio.timeout(15)
                 async with response_deadline:
-                    await self.app(scope, replay, decorate)
+                    try:
+                        await self.app(scope, replay, decorate)
+                    finally:
+                        # Error responses are sent after the timeout context exits.
+                        response_deadline = None
             except TimeoutError:
                 if started_response:
                     raise
@@ -240,6 +259,11 @@ class HttpGuard:
                 extra={
                     "request_id": request_id,
                     "correlation_id": correlation_id,
+                    "method": scope["method"]
+                    if scope["method"]
+                    in {"GET", "HEAD", "OPTIONS", "POST", "PATCH", "PUT", "DELETE"}
+                    else "OTHER",
+                    "route": route,
                     "duration_ms": round(elapsed, 2),
                     "status": status,
                 },

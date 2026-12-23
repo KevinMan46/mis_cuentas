@@ -19,3 +19,13 @@ security-artifacts/
 *.dump
 *.p12
 *.pfx
+!.env.mis-cuentas.supabase.example
+!.env.vercel.example
+.vercel/
+*.crt
+*.cer
+*.backup
+*.bak
+*.sql.gz
+backups/
+repomix*.xml

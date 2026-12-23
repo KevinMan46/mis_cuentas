@@ -1,3 +1,7 @@
+## Preparación para Vercel Hobby
+
+Conservar la fábrica local y añadir una entrada ASGI nativa configurada en pyproject.toml. Evitar rutas legacy y cambios de esquema. Mantener NullPool y el bloqueo transaccional, validar CA del sistema o PEM temporal y aislar Preview. Verificar contrato, Linux, permisos, concurrencia y reversión antes de publicar. La latencia, la cadena TLS del pooler y las cabeceras del proxy requieren pruebas posteriores. [Resultados](docs/VERCEL_READINESS.md) y [operación](docs/VERCEL_DEPLOYMENT.md).
+
 ## Migración autorizada a PostgreSQL
 
 1. Separar `APP_PROFILE` del driver y preservar REST, OIDC para tareas y sesiones para Mis Cuentas. Compartir psycopg evita mantener dos drivers. La alternativa de adoptar tablas Laravel se descarta porque el destino está vacío.

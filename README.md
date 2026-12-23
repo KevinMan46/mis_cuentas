@@ -4,6 +4,8 @@ Backend REST para registrar el dinero que te encargan familiares y amigos. Un sa
 
 El perfil predeterminado es `ledger`. Sigue la [guía de PostgreSQL local y Supabase](docs/SUPABASE_SETUP.md) para configurar las conexiones, crear el esquema privado y dar de alta al administrador. Si ya tienes un archivo `.env`, conserva una copia privada y sustituye manualmente la configuración antigua.
 
+Para publicar la API en un proyecto independiente de Angular, sigue la [guía de Vercel Hobby](docs/VERCEL_DEPLOYMENT.md). Consulta el [estado de las verificaciones](docs/VERCEL_READINESS.md) antes del primer despliegue.
+
 ## Plantilla con APP_PROFILE=tasks
 
 Base para APIs y servicios Python. Empieza con REST, PostgreSQL y seguridad OIDC. El código se organiza por funcionalidad en un monolito modular evolutivo. El módulo de tareas sirve de ejemplo de autorización, persistencia y pruebas. Usa otros transportes cuando el producto los necesite.

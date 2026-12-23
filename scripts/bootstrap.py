@@ -15,6 +15,9 @@ ROOT_FILES = {
     ".env.example",
     ".env.mis-cuentas.example",
     ".env.mis-cuentas.supabase.example",
+    ".env.vercel.example",
+    ".vercelignore",
+    "asgi.py",
     ".gitattributes",
     ".gitignore",
     ".gitleaks.toml",
@@ -76,15 +79,14 @@ def replace(file: Path, pattern: str, replacement: str) -> None:
 
 def without_example(root: Path, settings: argparse.Namespace) -> None:
     replace(root / ".env.example", "^APP_PROFILE=tasks$", "APP_PROFILE=ledger")
-    replace(root / "app/main.py", r"^from app.task_adapters import .+\n", "")
     replace(
         root / "app/main.py",
-        r"^            if not settings.is_ledger:\n(?:                [^\n]*\n)+",
+        r"^            if not settings.is_ledger:\n(?:                [^\n]*\n|\n)+",
         "",
     )
     replace(
         root / "app/main.py",
-        r"^    else:\n        register_tasks\(app, settings\)\n",
+        r"^    else:\n        from app.task_adapters import register_tasks\n\n        register_tasks\(app, settings\)\n",
         "",
     )
     replace(

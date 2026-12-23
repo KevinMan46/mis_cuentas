@@ -23,6 +23,9 @@ test = ["httpx2>=2.17,<3", "pytest>=9.2,<10", "pytest-asyncio>=1.5,<2", "pytest-
 codegen = ["grpcio-tools>=1.86,<1.87"]
 performance = ["locust>=2.47,<3"]
 
+[tool.vercel]
+entrypoint = "asgi:app"
+
 [tool.uv]
 package = false
 default-groups = ["dev", "test"]
