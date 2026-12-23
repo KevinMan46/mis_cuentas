@@ -1,0 +1,20 @@
+# Only application source and Python build metadata.
+/*
+!asgi.py
+!app/
+app/**
+!app/**/
+!app/**/*.py
+!pyproject.toml
+!uv.lock
+!.python-version
+**/__pycache__/**
+**/*.pyc
+**/.env*
+**/*.pem
+**/*.key
+**/*.pfx
+**/*.p12
+**/*.dump
+**/*.backup
+**/*.xml

@@ -72,7 +72,11 @@ def test_ledger_auth_and_unavailable_database(token: Token) -> None:
         assert unavailable.json()["code"] == "auth_unavailable"
         assert "127.0.0.1" not in unavailable.text
         assert ADMIN["password"] not in unavailable.text
-        assert client.get("/health/ready").status_code == 503
+        assert client.get("/health/live").status_code == 200
+        unavailable_health = client.get("/health/ready")
+        assert unavailable_health.status_code == 503
+        assert unavailable_health.headers["cache-control"] == "no-store"
+        assert "127.0.0.1" not in unavailable_health.text
 
 
 def test_local_session_login_logout_and_reset(
@@ -349,3 +353,41 @@ def test_admin_cli_uses_migration_connection_and_revokes_session(
     admin.main()
     assert ledger_client.get(f"{API}/auth/me").status_code == 401
     assert ledger_client.post(LOGIN_PATH, json=ADMIN).status_code == 200
+
+
+def test_transaction_instances_share_sessions(ledger_client: TestClient) -> None:
+    from sqlalchemy import event
+    from sqlalchemy.engine import Connection
+    from sqlalchemy.pool import NullPool
+
+    settings = ledger_client.app.state.runtime.settings.model_copy(
+        update={"database_mode": "transaction"}
+    )
+    app = create_app(settings)
+    with TestClient(app, backend_options={"loop_factory": event_loop}) as other:
+        engine = app.state.runtime.engine.sync_engine
+        assert isinstance(engine.pool, NullPool)
+        opened, closed = [], []
+        event.listen(engine, "connect", lambda db, record: opened.append(id(record)))
+        event.listen(engine, "close", lambda db, record: closed.append(id(record)))
+
+        @event.listens_for(engine, "begin")
+        def restrict(connection: Connection) -> None:
+            connection.exec_driver_sql("SET LOCAL ROLE ledger_runtime")
+
+        assert other.get("/health/live").status_code == 200 and not opened
+        ready = other.get("/health/ready")
+        assert ready.status_code == 200 and ready.headers["cache-control"] == "no-store"
+        other.headers["Authorization"] = ledger_client.headers["Authorization"]
+        assert other.get(f"{API}/auth/me").status_code == 200
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            responses = list(pool.map(other.get, [f"{API}/clients"] * 3))
+        assert all(r.status_code == 200 for r in responses)
+        assert other.post(f"{API}/auth/logout").status_code == 204
+        assert ledger_client.get(f"{API}/auth/me").status_code == 401
+        assert other.post(LOGIN_PATH, json=ADMIN).status_code == 200
+        assert (
+            other.post(LOGIN_PATH, json={**ADMIN, "password": "wrong"}).status_code
+            == 401
+        )
+        assert opened and sorted(opened) == sorted(closed)

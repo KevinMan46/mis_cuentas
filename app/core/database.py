@@ -61,9 +61,12 @@ def create_sessions(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
     return async_sessionmaker(engine, expire_on_commit=False)
 
 
-async def database_ready(engine: AsyncEngine) -> bool:
+async def database_ready(engine: AsyncEngine, connect_timeout: int = 5) -> bool:
     try:
-        async with asyncio.timeout(3), engine.connect() as connection:
+        async with (
+            asyncio.timeout(min(connect_timeout + 2, 12)),
+            engine.connect() as connection,
+        ):
             await connection.execute(text("SELECT 1"))
     except SQLAlchemyError, TimeoutError:
         return False

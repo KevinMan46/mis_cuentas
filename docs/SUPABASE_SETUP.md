@@ -91,8 +91,6 @@ Trabaja en una copia vacía con respaldo, sin escritores y con el propietario. E
 
 Importa clients, accounts e inputs en ese orden, incluyendo id. Omite administrador, sesiones y versión. Valida conteos y saldos antes de confirmar la carga. Después ejecuta [ledger-reseed.sql](../config/postgres/ledger-reseed.sql) con la API detenida. Para tablas pobladas el siguiente ID será el máximo más uno. En tablas vacías empezará en uno. Comprueba margen antes de BIGINT máximo. Los cambios de setval no se deshacen con rollback. Este script se reserva para la carga inicial, no para mantenimiento periódico. Verifica saldos contra el origen antes de reabrir escrituras.
 
-## 7. Futuro despliegue en Vercel
+## 7. Despliegue en Vercel
 
-Configura `APP_PROFILE=ledger`, `APP_NAME=Mis Cuentas`, `APP_ENV=production`, `APP_DEBUG=false`, `DOCS_ENABLED=false`, `TRUSTED_HOSTS` como lista JSON de dominios exactos de la API y `CORS_ALLOWED_ORIGINS` como lista JSON de orígenes HTTPS de Angular. Usa `DATABASE_MODE=transaction`, `DATABASE_URL` con el rol restringido y TLS verificado, y proporciona la CA en una ruta legible si hace falta. Excluye `MIGRATION_DATABASE_URL`. Ejecuta migraciones desde un entorno administrativo independiente.
-
-Los valores iniciales son `DATABASE_CONNECT_TIMEOUT=5` segundos, `DATABASE_STATEMENT_TIMEOUT_MS=10000` y `DATABASE_LOCK_TIMEOUT_MS=3000`. En direct y session también aplican `DATABASE_POOL_SIZE=2`, `DATABASE_MAX_OVERFLOW=0` y `DATABASE_POOL_TIMEOUT=5` segundos por proceso. Dimensiona según conexiones disponibles. Antes de desplegar valida el punto de entrada ASGI, versión de Python, dependencias binarias, ciclo de vida, latencia, conexiones concurrentes, certificados, proxy e IP de cliente. El límite de login es por proceso. Evalúa cuotas compartidas antes de escalar. [Runtime Python](https://vercel.com/docs/functions/runtimes/python).
+Sigue la [guía de producción y Preview](VERCEL_DEPLOYMENT.md). La API remota usa el rol de ejecución, Transaction Pooler y TLS verificado. Conserva la URL administrativa fuera del proyecto de Vercel.

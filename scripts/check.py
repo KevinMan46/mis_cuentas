@@ -17,7 +17,7 @@ def main() -> None:
         versions,
         ("ruff", "check", "."),
         ("ruff", "format", "--check", "."),
-        ("mypy", "app", "scripts", "migrations"),
+        ("mypy", "asgi.py", "app", "scripts", "migrations"),
     ]
     if (ROOT / "scripts/generate_proto.py").is_file():
         commands.append(("scripts/generate_proto.py", "--check"))

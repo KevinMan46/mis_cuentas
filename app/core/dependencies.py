@@ -14,7 +14,10 @@ LEDGER_LOGIN_ROUTE = ("POST", "/api/v1/auth/login")
 
 
 def runtime(request: HTTPConnection) -> Runtime:
-    return cast(Runtime, request.app.state.runtime)
+    state = getattr(request.app.state, "runtime", None)
+    if state is None:
+        raise AppError("not_ready", "Service is not ready.", 503)
+    return cast(Runtime, state)
 
 
 async def authenticate_request(request: HTTPConnection) -> Principal:
